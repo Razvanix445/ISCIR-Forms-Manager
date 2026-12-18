@@ -11,6 +11,7 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 import '../models/form.dart';
 import '../models/client.dart';
+import '../models/form_flags.dart';
 
 class SimplePdfGenerationService {
   static final SimplePdfGenerationService instance = SimplePdfGenerationService
@@ -321,7 +322,7 @@ class SimplePdfGenerationService {
       Map<String, FieldPosition> positions,
       double scaleX,
       double scaleY,) {
-    final operatiaAdmitere = formData['operatia_admitere'] == true;
+    final operatiaAdmitere = formFlag(formData['operatia_admitere']);
 
     if (operatiaAdmitere) {
       final tipAparat = formData['tip_aparat']?.toString() ?? '';
@@ -342,13 +343,13 @@ class SimplePdfGenerationService {
       Map<String, FieldPosition> positions,
       double scaleX,
       double scaleY,) {
-    if (formData['operatia_vtp'] == true &&
+    if (formFlag(formData['operatia_vtp']) &&
         positions.containsKey('operatia_vtp')) {
       overlays.add(
           _createCheckmark(positions['operatia_vtp']!, scaleX, scaleY));
     }
 
-    if (formData['operatia_repunere'] == true &&
+    if (formFlag(formData['operatia_repunere']) &&
         positions.containsKey('operatia_repunere')) {
       overlays.add(
           _createCheckmark(positions['operatia_repunere']!, scaleX, scaleY));

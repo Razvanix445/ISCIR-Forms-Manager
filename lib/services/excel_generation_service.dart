@@ -6,6 +6,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:flutter_file_dialog/flutter_file_dialog.dart';
 import '../models/client.dart';
 import '../models/form.dart';
+import '../models/form_flags.dart';
 import '../services/firestore_service.dart';
 
 class ExcelGenerationService {
@@ -266,11 +267,11 @@ class ExcelGenerationService {
 
     /// Column 5: Operația (Admiterea funcționării, VTP, or Reparare)
     String operation = 'VTP';
-    if (formData['operatia_admitere'] == true) {
+    if (formFlag(formData['operatia_admitere'])) {
       operation = 'Admiterea funcționării';
-    } else if (formData['operatia_vtp'] == true) {
+    } else if (formFlag(formData['operatia_vtp'])) {
       operation = 'VTP';
-    } else if (formData['operatia_repunere'] == true) {
+    } else if (formFlag(formData['operatia_repunere'])) {
       operation = 'Reparare';
     }
     _setCell(sheet, 5, row, operation, dataStyle);

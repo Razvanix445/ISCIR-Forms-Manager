@@ -115,7 +115,9 @@ class _RaportIscirFormScreenState extends State<RaportIscirFormScreen> with Tick
       'producator',
       // 'tip',
       'model', 'serie_an_fabricatie',
-      'putere', 'tip_combustibil'
+      'putere', 'tip_combustibil',
+      // optional, only used by the livret
+      'randament', 'presiune_nominala',
     ];
     for (String field in page1Fields) {
       _page1Controllers[field] = TextEditingController();

@@ -4,6 +4,7 @@ import 'package:printing/printing.dart';
 import '../../models/form.dart';
 import '../../models/client.dart';
 import '../../services/pdf_generation_service.dart';
+import '../../pdf/vtp_documents.dart';
 
 class PdfExportScreen extends StatefulWidget {
   final ISCIRForm form;
@@ -24,9 +25,14 @@ class PdfExportScreen extends StatefulWidget {
 }
 
 class _PdfExportScreenState extends State<PdfExportScreen> with TickerProviderStateMixin {
-  Uint8List? _currentPdfBytes;
+  /// The report itself, plus livret and installation declaration when the
+  /// operation is "Admiterea funcționării".
+  List<ExportDocument> _documents = const [];
+  int _selected = 0;
   bool _isGenerating = false;
-  String _currentFileName = '';
+
+  Uint8List? get _currentPdfBytes => _documents.isEmpty ? null : _documents[_selected].bytes;
+  String get _currentFileName => _documents.isEmpty ? '' : _documents[_selected].fileName;
 
   late AnimationController _animationController;
   late AnimationController _fabAnimationController;
@@ -261,7 +267,7 @@ class _PdfExportScreenState extends State<PdfExportScreen> with TickerProviderSt
       _fabAnimationController.forward();
     }
 
-    return Container(
+    final preview = Container(
       color: Colors.white,
       child: InteractiveViewer(
         panEnabled: true,
@@ -269,6 +275,7 @@ class _PdfExportScreenState extends State<PdfExportScreen> with TickerProviderSt
         minScale: 0.8,
         maxScale: 4.0,
         child: PdfPreview(
+          key: ValueKey(_selected),
           build: (format) => _currentPdfBytes!,
           allowSharing: false,
           allowPrinting: false,
@@ -280,12 +287,50 @@ class _PdfExportScreenState extends State<PdfExportScreen> with TickerProviderSt
         ),
       ),
     );
+
+    if (_documents.length < 2) return preview;
+    return Column(
+      children: [
+        _buildDocumentSelector(),
+        Expanded(child: preview),
+      ],
+    );
+  }
+
+  Widget _buildDocumentSelector() {
+    return Container(
+      width: double.infinity,
+      color: Colors.white,
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+      child: Wrap(
+        spacing: 8,
+        children: [
+          for (var i = 0; i < _documents.length; i++)
+            ChoiceChip(
+              key: Key('doc_chip_$i'),
+              label: Text(_documents[i].label),
+              selected: _selected == i,
+              onSelected: (_) => setState(() => _selected = i),
+            ),
+        ],
+      ),
+    );
   }
 
   Widget _buildFloatingActions() {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
+        if (_documents.length > 1) ...[
+          _buildFAB(
+            icon: Icons.download_for_offline,
+            color: Colors.indigo,
+            onPressed: _downloadAll,
+            tooltip: 'Descarcă toate (${_documents.length})',
+            delay: 0,
+          ),
+          const SizedBox(height: 12),
+        ],
         _buildFAB(
           icon: Icons.download,
           color: Colors.blue,
@@ -349,24 +394,22 @@ class _PdfExportScreenState extends State<PdfExportScreen> with TickerProviderSt
   Future<void> _generatePdf() async {
     setState(() {
       _isGenerating = true;
-      _currentPdfBytes = null;
+      _documents = const [];
+      _selected = 0;
     });
 
     _animationController.forward();
 
     try {
-      final pdfService = SimplePdfGenerationService.instance;
-      final pdfBytes = await pdfService.generateOfficialPdf(
+      final documents = await VtpDocuments.build(
         form: widget.form,
         client: widget.client,
         formData: widget.formData,
-        specificPdfType: 'raport_iscir',
+        reportFileName: _generateSafeFileName(),
       );
 
-      _currentFileName = _generateSafeFileName();
-
       setState(() {
-        _currentPdfBytes = pdfBytes;
+        _documents = documents;
         _isGenerating = false;
       });
     } catch (e) {
@@ -468,6 +511,26 @@ class _PdfExportScreenState extends State<PdfExportScreen> with TickerProviderSt
       Navigator.pop(context); // Close loading dialog
 
       _showErrorSnackBar('Eroare la salvarea PDF: $e');
+    }
+  }
+
+  /// Saves the report and its livret / declaration in one go.
+  Future<void> _downloadAll() async {
+    try {
+      final pdfService = SimplePdfGenerationService.instance;
+      for (final doc in _documents) {
+        await pdfService.savePdfToDevice(doc.bytes, doc.fileName);
+      }
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('${_documents.length} PDF-uri salvate în folderul Download!'),
+          backgroundColor: Colors.green,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } catch (e) {
+      _showErrorSnackBar('Eroare la salvarea PDF-urilor: $e');
     }
   }
 

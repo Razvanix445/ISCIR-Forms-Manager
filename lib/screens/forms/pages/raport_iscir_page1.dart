@@ -351,6 +351,39 @@ class _RaportIscirPage1State extends State<RaportIscirPage1> with TickerProvider
             ],
           ),
 
+          const SizedBox(height: 16),
+
+          /// Optional - only printed on the apparatus booklet (livret)
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child:
+                  _buildModernTextField(
+                    key: 'randament',
+                    label: 'Randament (%)',
+                    icon: Icons.percent,
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [
+                      FilteringTextInputFormatter.allow(RegExp(r'[0-9.,%]')),
+                    ],
+                  ),
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child:
+                  _buildModernTextField(
+                    key: 'presiune_nominala',
+                    label: 'Presiune nominală (bar)',
+                    icon: Icons.speed,
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [
+                      FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
+                    ],
+                  ),
+              ),
+            ],
+          ),
 
           const SizedBox(height: 16),
 
