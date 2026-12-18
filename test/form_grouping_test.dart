@@ -57,10 +57,10 @@ void main() {
       expect(FormType.values.map((t) => t.color.value).toSet().length, FormType.values.length);
     });
 
-    test('PV is not available until it exists', () {
+    test('every report type has an edit screen', () {
       expect(FormType.raportIscir.isImplemented, isTrue);
       expect(FormType.service.isImplemented, isTrue);
-      expect(FormType.pvConstatare.isImplemented, isFalse);
+      expect(FormType.pvConstatare.isImplemented, isTrue);
     });
   });
 }

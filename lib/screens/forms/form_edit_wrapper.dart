@@ -4,6 +4,7 @@ import '../../models/client.dart';
 import '../../models/form.dart';
 import '../../services/database_service.dart';
 import 'raport_iscir_form_screen.dart';
+import 'pv_constatare_form_screen.dart';
 import 'service_contract_form_screen.dart';
 
 class FormEditWrapper extends StatelessWidget {
@@ -146,6 +147,10 @@ class FormEditWrapper extends StatelessWidget {
 
             if (form.formType == FormType.service) {
               return ServiceContractFormScreen(form: form, client: client);
+            }
+
+            if (form.formType == FormType.pvConstatare) {
+              return PvConstatareFormScreen(form: form, client: client);
             }
 
             return RaportIscirFormScreen(

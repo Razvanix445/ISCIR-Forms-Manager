@@ -4,6 +4,7 @@ import 'package:printing/printing.dart';
 import '../../models/form.dart';
 import '../../models/client.dart';
 import '../../services/pdf_generation_service.dart';
+import '../../pdf/pv_documents.dart';
 import '../../pdf/service_documents.dart';
 import '../../pdf/vtp_documents.dart';
 
@@ -385,7 +386,11 @@ class _PdfExportScreenState extends State<PdfExportScreen> with TickerProviderSt
   }
 
   String _getPdfDisplayName(String pdfType) {
-    return widget.form.formType == FormType.service ? 'Contract de service' : 'Raport ISCIR';
+    return switch (widget.form.formType) {
+      FormType.service => 'Contract de service',
+      FormType.pvConstatare => 'PV de constatare',
+      _ => 'Raport ISCIR',
+    };
   }
 
   Color _getPdfColor(String pdfType) {
@@ -404,6 +409,12 @@ class _PdfExportScreenState extends State<PdfExportScreen> with TickerProviderSt
     try {
       final documents = widget.form.formType == FormType.service
           ? await ServiceDocuments.build(
+              form: widget.form,
+              client: widget.client,
+              formData: widget.formData,
+            )
+          : widget.form.formType == FormType.pvConstatare
+          ? await PvDocuments.build(
               form: widget.form,
               client: widget.client,
               formData: widget.formData,
