@@ -6,6 +6,8 @@ import 'package:provider/provider.dart';
 
 import '../../models/client.dart';
 import '../../models/form.dart';
+import '../../models/form_flags.dart';
+import '../../pdf/anexa1.dart';
 import '../../pdf/service_documents.dart';
 import '../../providers/form_provider.dart';
 import '../../services/database_service.dart';
@@ -59,6 +61,7 @@ class _ServiceContractFormScreenState extends State<ServiceContractFormScreen> {
   };
 
   final Map<String, TextEditingController> _c = {};
+  final Map<String, bool> _flags = {for (final n in Anexa1.flagNames) Anexa1.key(n): false};
   Uint8List? _signature;
   bool _loading = true;
   bool _saving = false;
@@ -68,6 +71,9 @@ class _ServiceContractFormScreenState extends State<ServiceContractFormScreen> {
     super.initState();
     for (final k in ['report_no', 'data', ..._textKeys]) {
       _c[k] = TextEditingController();
+    }
+    for (final n in Anexa1.inputNames) {
+      _c[Anexa1.key(n)] = TextEditingController()..addListener(_refreshTotal);
     }
     _load();
   }
@@ -80,12 +86,23 @@ class _ServiceContractFormScreenState extends State<ServiceContractFormScreen> {
     super.dispose();
   }
 
+  void _refreshTotal() {
+    if (mounted && !_loading) setState(() {});
+  }
+
   Future<void> _load() async {
     final saved = await DatabaseService.instance.getFormData(int.parse(widget.form.id!));
     final values = ServiceDocuments.contractValues(widget.form, widget.client, saved);
     for (final entry in _c.entries) {
+      if (entry.key.startsWith('a1_')) {
+        entry.value.text = saved[entry.key]?.toString() ?? '';
+        continue;
+      }
       final key = entry.key == 'report_no' ? 'contract_nr' : entry.key;
       entry.value.text = values[key] ?? '';
+    }
+    for (final k in _flags.keys.toList()) {
+      _flags[k] = formFlag(saved[k]);
     }
     _signature = ServiceDocuments.beneficiarySignature(saved)['semnatura_beneficiar'];
     if (mounted) setState(() => _loading = false);
@@ -95,6 +112,9 @@ class _ServiceContractFormScreenState extends State<ServiceContractFormScreen> {
     final data = <String, dynamic>{
       for (final e in _c.entries) e.key: e.value.text.trim(),
     };
+    for (final e in _flags.entries) {
+      data[e.key] = e.value.toString();
+    }
     if (_signature != null) data['semnatura_beneficiar'] = base64Encode(_signature!);
     return data;
   }
@@ -156,6 +176,68 @@ class _ServiceContractFormScreenState extends State<ServiceContractFormScreen> {
         ),
       );
 
+  Widget _qty(String name, String label, {TextInputType? type}) => TextField(
+        key: Key('field_a1_$name'),
+        controller: _c[Anexa1.key(name)],
+        keyboardType: type ?? const TextInputType.numberWithOptions(decimal: true),
+        decoration: InputDecoration(labelText: label, border: const OutlineInputBorder()),
+      );
+
+  Widget _heading(String text) => Padding(
+        padding: const EdgeInsets.only(top: 8, bottom: 12),
+        child: Text(text, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+      );
+
+  List<Widget> _anexaSection() {
+    final data = _collect();
+    return [
+      const Divider(height: 32),
+      _heading('Anexa 1 - cantități'),
+      for (final e in Anexa1.vtpRows.entries)
+        _row([_qty(e.key, '${e.value.$1} (${Anexa1.lei(e.value.$2)})')]),
+      for (final e in Anexa1.installRows.entries)
+        _row([_qty(e.key, '${e.value.$1} (${Anexa1.lei(e.value.$2)})')]),
+      _heading('Lucrări de reparare'),
+      SwitchListTile(
+        key: const Key('switch_rep_near'),
+        contentPadding: EdgeInsets.zero,
+        title: Text('Constatare/deplasare până la 15 km (${Anexa1.lei(Anexa1.travelNear)})'),
+        value: _flags[Anexa1.key('rep_near')]!,
+        onChanged: (v) => setState(() => _flags[Anexa1.key('rep_near')] = v),
+      ),
+      _row([_qty('km', 'Km deplasare peste 15 km (${Anexa1.number(Anexa1.perKm)} lei/km)')]),
+      SwitchListTile(
+        key: const Key('switch_rep_half_hour'),
+        contentPadding: EdgeInsets.zero,
+        title: Text('Tarif primele 30 minute (${Anexa1.lei(Anexa1.firstHalfHour)})'),
+        value: _flags[Anexa1.key('rep_half_hour')]!,
+        onChanged: (v) => setState(() => _flags[Anexa1.key('rep_half_hour')] = v),
+      ),
+      _row([_qty('hours', 'Ore de lucru (${Anexa1.lei(Anexa1.perHour)}/oră)')]),
+      _heading('Materiale folosite (max. ${Anexa1.materialRows})'),
+      for (var i = 1; i <= Anexa1.materialRows; i++)
+        _row([
+          _qty('mat${i}_den', 'Denumire $i', type: TextInputType.text),
+          _qty('mat${i}_cod', 'Cod', type: TextInputType.text),
+          _qty('mat${i}_cant', 'Cantitate'),
+          _qty('mat${i}_pu', 'Preț unitar'),
+        ]),
+      Container(
+        key: const Key('anexa_total'),
+        padding: const EdgeInsets.all(14),
+        margin: const EdgeInsets.only(bottom: 20),
+        decoration: BoxDecoration(
+          color: Colors.teal.withOpacity(0.08),
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Text(
+          'Total Anexa 1: ${Anexa1.lei(Anexa1.grandTotal(data))}',
+          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+        ),
+      ),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -188,6 +270,7 @@ class _ServiceContractFormScreenState extends State<ServiceContractFormScreen> {
                     _row([_field('cif'), _field('reprezentant')]),
                     _row([_field('servicii', maxLines: 3)]),
                     _row([_field('garantie_luni', type: TextInputType.number)]),
+                    ..._anexaSection(),
                     const Text('Semnătura beneficiarului', style: TextStyle(fontWeight: FontWeight.w600)),
                     const SizedBox(height: 8),
                     DrawingSignatureField(

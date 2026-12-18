@@ -91,7 +91,7 @@ void main() {
 
   test('the contract renders as a PDF with a safe file name', () async {
     final docs = await ServiceDocuments.build(form: _form(number: '1/2'), client: _client(), formData: {});
-    expect(docs, hasLength(1));
+    expect(docs.map((d) => d.label), ['Contract', 'Anexa 1']);
     expect(String.fromCharCodes(docs.first.bytes.sublist(0, 5)), '%PDF-');
     expect(docs.first.fileName, 'Contract_Ion_Popescu_1_2.pdf');
   });

@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import '../models/client.dart';
 import '../models/form.dart';
+import 'anexa1.dart';
 import 'export_document.dart';
 import 'template_pdf.dart';
 
@@ -90,11 +91,33 @@ class ServiceDocuments {
     );
   }
 
+  static Map<String, String> anexa1Values(ISCIRForm form, Map<String, dynamic> d) => {
+        ...Anexa1.values(d),
+        'contract_nr': number(form, d),
+        'data': date(form, d),
+      };
+
+  static Future<ExportDocument> anexa1(ISCIRForm form, Client client, Map<String, dynamic> d) async {
+    final bytes = await TemplatePdf.renderSinglePage(
+      'anexa1',
+      values: anexa1Values(form, d),
+      images: beneficiarySignature(d),
+    );
+    return ExportDocument(
+      label: 'Anexa 1',
+      fileName: 'Anexa1_${_fileSafe(client.name)}_${_fileSafe(number(form, d))}.pdf',
+      bytes: bytes,
+    );
+  }
+
   static Future<List<ExportDocument>> build({
     required ISCIRForm form,
     required Client client,
     required Map<String, dynamic> formData,
   }) async {
-    return [await contract(form, client, formData)];
+    return [
+      await contract(form, client, formData),
+      await anexa1(form, client, formData),
+    ];
   }
 }
