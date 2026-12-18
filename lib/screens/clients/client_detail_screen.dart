@@ -281,6 +281,8 @@ class _ClientDetailScreenState extends State<ClientDetailScreen> with TickerProv
                             [
                               _buildInfoItem(Icons.email, 'Email', client.email),
                               _buildInfoItem(Icons.phone, 'Telefon', client.phone),
+                              _buildInfoItem(Icons.badge, 'CIF', client.cif),
+                              _buildInfoItem(Icons.supervisor_account, 'Reprezentant', client.representative),
                             ],
                           ),
                         ),

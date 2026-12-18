@@ -38,6 +38,10 @@ class DatabaseService {
   /// Get current user ID from Firebase Auth
   String? get _currentUserId => debugUserId ?? FirebaseAuth.instance.currentUser?.uid;
 
+  /// The logged-in user; sync queries must be scoped to it so that accounts
+  /// sharing one device never upload each other's data.
+  String? get currentUserId => _currentUserId;
+
   Future<Database> get database async {
     if (_database != null) return _database!;
     _database = await _initDatabase();
@@ -46,12 +50,24 @@ class DatabaseService {
 
   /// Current schema version. Bump it together with a new step in [_onUpgrade].
   /// Version 6 - added needs_sync column
-  static const int _dbVersion = 6;
+  /// Version 7 - added clients.cif and clients.representative
+  static const int _dbVersion = 7;
 
   Future<Database> _initDatabase() async {
     final dbPath = await getDatabasesPath();
-    final path = join(dbPath, 'iscir_forms.db');
+    return _openAt(join(dbPath, 'iscir_forms.db'));
+  }
 
+  /// Tests only: opens the database file at [path] exactly like the app does
+  /// (pre-migration backup + migrations) and makes the service use it.
+  @visibleForTesting
+  static Future<Database> debugOpenAtPath(String path) async {
+    final db = await instance._openAt(path);
+    _database = db;
+    return db;
+  }
+
+  Future<Database> _openAt(String path) async {
     // Safety copy of the existing data BEFORE any migration touches it.
     await DbBackupService.backupBeforeMigration(
       dbFile: File(path),
@@ -83,7 +99,9 @@ class DatabaseService {
         holder TEXT,
         created_at TEXT,
         updated_at TEXT,
-        needs_sync INTEGER DEFAULT 1
+        needs_sync INTEGER DEFAULT 1,
+        cif TEXT DEFAULT '',
+        representative TEXT DEFAULT ''
       )
     ''');
 
@@ -161,6 +179,14 @@ class DatabaseService {
       await db.execute('UPDATE clients SET needs_sync = 0 WHERE firestore_id IS NOT NULL AND firestore_id != ""');
       await db.execute('UPDATE forms SET needs_sync = 0 WHERE firestore_id IS NOT NULL AND firestore_id != ""');
     }
+
+    if (oldVersion < 7) {
+      // Optional company data. Purely additive: existing clients keep every
+      // value and simply get empty strings (DEFAULT fills the old rows), and
+      // their needs_sync flag is left untouched.
+      await db.execute("ALTER TABLE clients ADD COLUMN cif TEXT DEFAULT ''");
+      await db.execute("ALTER TABLE clients ADD COLUMN representative TEXT DEFAULT ''");
+    }
   }
 
   /// ============================================
@@ -216,19 +242,27 @@ class DatabaseService {
 
     final db = await database;
 
-    // Delete all forms for this client first
-    await db.delete(
-      'forms',
-      where: 'client_id = ? AND user_id = ?',
-      whereArgs: [localId, _currentUserId],
-    );
+    await db.transaction((txn) async {
+      // The field values of this client's forms first (they used to be left
+      // behind as orphan rows), then the forms, then the client.
+      await txn.rawDelete('''
+        DELETE FROM form_data WHERE form_id IN (
+          SELECT id FROM forms WHERE client_id = ? AND user_id = ?
+        )
+      ''', [localId, _currentUserId]);
 
-    // Delete the client
-    await db.delete(
-      'clients',
-      where: 'id = ? AND user_id = ?',
-      whereArgs: [localId, _currentUserId],
-    );
+      await txn.delete(
+        'forms',
+        where: 'client_id = ? AND user_id = ?',
+        whereArgs: [localId, _currentUserId],
+      );
+
+      await txn.delete(
+        'clients',
+        where: 'id = ? AND user_id = ?',
+        whereArgs: [localId, _currentUserId],
+      );
+    });
   }
 
   Future<Client?> getClient(int localId) async {
@@ -289,11 +323,15 @@ class DatabaseService {
           email LIKE ? OR 
           phone LIKE ? OR 
           address LIKE ? OR
-          holder LIKE ?
+          holder LIKE ? OR
+          cif LIKE ? OR
+          representative LIKE ?
         )
       ''',
       whereArgs: [
         _currentUserId,
+        searchTerm,
+        searchTerm,
         searchTerm,
         searchTerm,
         searchTerm,

@@ -8,6 +8,14 @@ class Client {
   final String phone;
   final String installationLocation;
   final String holder;
+
+  /// Company tax id (CIF). Optional - empty for private clients and for
+  /// clients created before this field existed.
+  final String cif;
+
+  /// Legal representative of the company. Optional, same rules as [cif].
+  final String representative;
+
   final DateTime createdAt;
   final DateTime updatedAt;
   final bool needsSync;
@@ -22,6 +30,8 @@ class Client {
     required this.phone,
     required this.installationLocation,
     required this.holder,
+    this.cif = '',
+    this.representative = '',
     required this.createdAt,
     required this.updatedAt,
     this.needsSync = true,
@@ -39,6 +49,8 @@ class Client {
       'phone': phone,
       'installation_location': installationLocation,
       'holder': holder,
+      'cif': cif,
+      'representative': representative,
       'created_at': createdAt.toIso8601String(),
       'updated_at': updatedAt.toIso8601String(),
     };
@@ -55,6 +67,10 @@ class Client {
       phone: map['phone'] ?? '',
       installationLocation: map['installation_location'] ?? '',
       holder: map['holder'] ?? '',
+      // Absent in clients saved before these fields existed (old SQLite rows,
+      // old Firestore documents) -> default to empty.
+      cif: (map['cif'] ?? '').toString(),
+      representative: (map['representative'] ?? '').toString(),
       createdAt: DateTime.parse(map['created_at']),
       updatedAt: DateTime.parse(map['updated_at']),
       needsSync: (map['needs_sync'] ?? 1) == 1,
@@ -71,6 +87,8 @@ class Client {
     String? phone,
     String? installationLocation,
     String? holder,
+    String? cif,
+    String? representative,
     DateTime? createdAt,
     DateTime? updatedAt,
     bool? needsSync,
@@ -85,6 +103,8 @@ class Client {
       phone: phone ?? this.phone,
       installationLocation: installationLocation ?? this.installationLocation,
       holder: holder ?? this.holder,
+      cif: cif ?? this.cif,
+      representative: representative ?? this.representative,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       needsSync: needsSync ?? this.needsSync,

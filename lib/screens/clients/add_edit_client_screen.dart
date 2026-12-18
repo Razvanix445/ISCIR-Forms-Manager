@@ -23,6 +23,8 @@ class _AddEditClientScreenState extends State<AddEditClientScreen> with TickerPr
   final _phoneController = TextEditingController();
   final _installationLocationController = TextEditingController();
   final _holderController = TextEditingController();
+  final _cifController = TextEditingController();
+  final _representativeController = TextEditingController();
 
   late AnimationController _animationController;
   late Animation<double> _fadeAnimation;
@@ -64,6 +66,8 @@ class _AddEditClientScreenState extends State<AddEditClientScreen> with TickerPr
     _phoneController.dispose();
     _installationLocationController.dispose();
     _holderController.dispose();
+    _cifController.dispose();
+    _representativeController.dispose();
     super.dispose();
   }
 
@@ -77,6 +81,8 @@ class _AddEditClientScreenState extends State<AddEditClientScreen> with TickerPr
     _phoneController.text = client.phone;
     _installationLocationController.text = client.installationLocation;
     _holderController.text = client.holder;
+    _cifController.text = client.cif;
+    _representativeController.text = client.representative;
   }
 
   @override
@@ -109,6 +115,8 @@ class _AddEditClientScreenState extends State<AddEditClientScreen> with TickerPr
                             _buildPersonalInfoSection(),
                             const SizedBox(height: 20),
                             _buildAddressSection(),
+                            const SizedBox(height: 20),
+                            _buildCompanySection(),
                             const SizedBox(height: 20),
                             _buildInstallationSection(),
                             const SizedBox(height: 30),
@@ -195,6 +203,28 @@ class _AddEditClientScreenState extends State<AddEditClientScreen> with TickerPr
           controller: _streetController,
           label: 'Adresă',
           icon: Icons.streetview,
+        ),
+      ],
+    );
+  }
+
+  /// Optional company data (no validators: both fields may stay empty).
+  Widget _buildCompanySection() {
+    return _buildAnimatedSection(
+      title: 'Date Firmă (opțional)',
+      icon: Icons.apartment,
+      delay: 250,
+      children: [
+        _buildModernTextField(
+          controller: _cifController,
+          label: 'CIF',
+          icon: Icons.badge_outlined,
+        ),
+        const SizedBox(height: 16),
+        _buildModernTextField(
+          controller: _representativeController,
+          label: 'Reprezentant',
+          icon: Icons.supervisor_account_outlined,
         ),
       ],
     );
@@ -480,6 +510,8 @@ class _AddEditClientScreenState extends State<AddEditClientScreen> with TickerPr
         phone: _phoneController.text.trim(),
         installationLocation: _installationLocationController.text.trim(),
         holder: _holderController.text.trim(),
+        cif: _cifController.text.trim(),
+        representative: _representativeController.text.trim(),
         createdAt: isEditing ? widget.client!.createdAt : now,
         updatedAt: now,
       );

@@ -77,7 +77,11 @@ class _ClientsScreenState extends State<ClientsScreen> with TickerProviderStateM
       final address = client.address.toLowerCase();
       final phone = client.phone.toLowerCase();
       final holder = client.holder.toLowerCase();
+      final cif = client.cif.toLowerCase();
+      final representative = client.representative.toLowerCase();
       return name.contains(_searchQuery) ||
+          cif.contains(_searchQuery) ||
+          representative.contains(_searchQuery) ||
           email.contains(_searchQuery) ||
           address.contains(_searchQuery) ||
           phone.contains(_searchQuery) ||

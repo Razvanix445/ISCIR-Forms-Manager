@@ -127,13 +127,18 @@ class SyncService {
 
   /// Get summary of unsynced data (clients and their forms)
   Future<Map<String, dynamic>> getUnsyncedSummary() async {
+    final userId = DatabaseService.instance.currentUserId;
+    if (userId == null) {
+      return {'clients': <Map<String, dynamic>>[], 'totalClients': 0, 'totalForms': 0};
+    }
+
     final db = await DatabaseService.instance.database;
 
     // Get all clients that need syncing (needs_sync = 1)
     final unsyncedClientRows = await db.query(
       'clients',
-      where: 'needs_sync = ?',
-      whereArgs: [1],
+      where: 'needs_sync = ? AND user_id = ?',
+      whereArgs: [1, userId],
     );
 
     List<Map<String, dynamic>> unsyncedClientsWithForms = [];
@@ -147,8 +152,8 @@ class SyncService {
       final formsCount = await db.query(
         'forms',
         columns: ['COUNT(*) as count'],
-        where: 'client_id = ? AND needs_sync = ?',
-        whereArgs: [clientId, 1],
+        where: 'client_id = ? AND needs_sync = ? AND user_id = ?',
+        whereArgs: [clientId, 1, userId],
       );
 
       final formCount = formsCount.first['count'] as int;
@@ -168,8 +173,10 @@ class SyncService {
       INNER JOIN forms f ON c.id = f.client_id
       WHERE c.needs_sync = 0
         AND f.needs_sync = 1
+        AND c.user_id = ?
+        AND f.user_id = ?
       GROUP BY c.id, c.first_name, c.last_name
-    ''');
+    ''', [userId, userId]);
 
     // Add these to the summary
     for (var row in syncedClientsWithUnsyncedForms) {
@@ -200,6 +207,11 @@ class SyncService {
       throw Exception('No internet connection');
     }
 
+    final userId = DatabaseService.instance.currentUserId;
+    if (userId == null) {
+      throw Exception('User not authenticated');
+    }
+
     final result = UploadResult();
 
     final db = await DatabaseService.instance.database;
@@ -211,8 +223,8 @@ class SyncService {
     // ============================================
     final unsyncedClientRows = await db.query(
       'clients',
-      where: 'needs_sync = ?',
-      whereArgs: [1],
+      where: 'needs_sync = ? AND user_id = ?',
+      whereArgs: [1, userId],
     );
 
     print('📤 Found ${unsyncedClientRows.length} clients that need syncing');
@@ -264,8 +276,8 @@ class SyncService {
         // Now upload all forms for this client that need syncing
         final clientForms = await db.query(
           'forms',
-          where: 'client_id = ? AND needs_sync = ?',
-          whereArgs: [localClientId, 1],
+          where: 'client_id = ? AND needs_sync = ? AND user_id = ?',
+          whereArgs: [localClientId, 1, userId],
         );
 
         print('📤 Uploading ${clientForms.length} forms for client...');
@@ -302,7 +314,9 @@ class SyncService {
     WHERE c.needs_sync = 0
       AND c.firestore_id IS NOT NULL AND c.firestore_id != ''
       AND f.needs_sync = 1
-  ''');
+      AND c.user_id = ?
+      AND f.user_id = ?
+  ''', [userId, userId]);
 
     print('📤 Found ${syncedClientsWithUnsyncedForms.length} synced clients with unsynced forms');
 
@@ -313,8 +327,8 @@ class SyncService {
       // Get all unsynced forms for this client
       final unsyncedForms = await db.query(
         'forms',
-        where: 'client_id = ? AND needs_sync = ?',
-        whereArgs: [localClientId, 1],
+        where: 'client_id = ? AND needs_sync = ? AND user_id = ?',
+        whereArgs: [localClientId, 1, userId],
       );
 
       print('📤 Uploading ${unsyncedForms.length} unsynced forms for client (firestore_id: $clientFirestoreId)...');
@@ -398,6 +412,11 @@ class SyncService {
     int newClients = 0;
     int newForms = 0;
 
+    final userId = DatabaseService.instance.currentUserId;
+    if (userId == null) {
+      throw Exception('User not authenticated');
+    }
+
     print('📥 Starting manual download from cloud...');
 
     try {
@@ -411,8 +430,8 @@ class SyncService {
       final existingFirestoreIds = await db.query(
         'clients',
         columns: ['firestore_id'],
-        where: 'firestore_id IS NOT NULL AND firestore_id != ?',
-        whereArgs: [''],
+        where: 'firestore_id IS NOT NULL AND firestore_id != ? AND user_id = ?',
+        whereArgs: ['', userId],
       );
 
       final localFirestoreIdSet = existingFirestoreIds
@@ -439,8 +458,8 @@ class SyncService {
       final existingFormIds = await db.query(
         'forms',
         columns: ['firestore_id'],
-        where: 'firestore_id IS NOT NULL AND firestore_id != ?',
-        whereArgs: [''],
+        where: 'firestore_id IS NOT NULL AND firestore_id != ? AND user_id = ?',
+        whereArgs: ['', userId],
       );
 
       final localFormIdSet = existingFormIds
@@ -454,8 +473,8 @@ class SyncService {
           final localClientResult = await db.query(
             'clients',
             columns: ['id'],
-            where: 'firestore_id = ?',
-            whereArgs: [cloudForm.clientId],
+            where: 'firestore_id = ? AND user_id = ?',
+            whereArgs: [cloudForm.clientId, userId],
           );
 
           if (localClientResult.isEmpty) {
