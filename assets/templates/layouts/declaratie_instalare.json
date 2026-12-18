@@ -1,0 +1,32 @@
+{
+ "image": "assets/templates/declaratie_instalare.png",
+ "width": 2480,
+ "height": 3507,
+ "fields": {
+  "nr": {
+   "x": 445,
+   "y": 780,
+   "w": 300,
+   "h": 54
+  },
+  "aparat": {
+   "x": 800,
+   "y": 1468,
+   "w": 1300,
+   "h": 54
+  },
+  "locul_data": {
+   "x": 420,
+   "y": 2510,
+   "w": 560,
+   "h": 54
+  },
+  "personal_rsl": {
+   "x": 1725,
+   "y": 2538,
+   "w": 400,
+   "h": 54,
+   "bold": true
+  }
+ }
+}

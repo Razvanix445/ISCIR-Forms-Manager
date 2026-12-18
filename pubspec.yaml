@@ -81,4 +81,5 @@ flutter:
   # Future: We'll add assets here for the PDF templates
   assets:
    - assets/templates/
+   - assets/templates/layouts/
   #   - assets/images/

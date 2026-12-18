@@ -1,0 +1,132 @@
+{
+ "image": "assets/templates/pv_constatare.png",
+ "width": 2480,
+ "height": 3507,
+ "fields": {
+  "nr_data": {
+   "x": 1930,
+   "y": 784,
+   "w": 330,
+   "h": 54,
+   "bold": true
+  },
+  "nume": {
+   "x": 835,
+   "y": 988,
+   "w": 1390,
+   "h": 54
+  },
+  "locatia": {
+   "x": 835,
+   "y": 1087,
+   "w": 1390,
+   "h": 54
+  },
+  "telefon": {
+   "x": 835,
+   "y": 1185,
+   "w": 1390,
+   "h": 54
+  },
+  "marca": {
+   "x": 825,
+   "y": 1378,
+   "w": 1395,
+   "h": 54
+  },
+  "model": {
+   "x": 825,
+   "y": 1461,
+   "w": 1395,
+   "h": 54
+  },
+  "serie": {
+   "x": 825,
+   "y": 1537,
+   "w": 1395,
+   "h": 54
+  },
+  "descriere": {
+   "x": 375,
+   "y": 1738,
+   "w": 1850,
+   "h": 240,
+   "multiline": true
+  },
+  "cauze": {
+   "x": 825,
+   "y": 2000,
+   "w": 1400,
+   "h": 120,
+   "multiline": true
+  },
+  "recomandari": {
+   "x": 375,
+   "y": 2258,
+   "w": 1850,
+   "h": 225,
+   "multiline": true
+  },
+  "deviz_1_desc": {
+   "x": 440,
+   "y": 2613,
+   "w": 1060,
+   "h": 54
+  },
+  "deviz_1_pret": {
+   "x": 1535,
+   "y": 2613,
+   "w": 690,
+   "h": 54,
+   "align": "center"
+  },
+  "deviz_2_desc": {
+   "x": 440,
+   "y": 2682,
+   "w": 1060,
+   "h": 54
+  },
+  "deviz_2_pret": {
+   "x": 1535,
+   "y": 2682,
+   "w": 690,
+   "h": 54,
+   "align": "center"
+  },
+  "deviz_3_desc": {
+   "x": 440,
+   "y": 2753,
+   "w": 1060,
+   "h": 54
+  },
+  "deviz_3_pret": {
+   "x": 1535,
+   "y": 2753,
+   "w": 690,
+   "h": 54,
+   "align": "center"
+  },
+  "manopera_pret": {
+   "x": 1535,
+   "y": 2824,
+   "w": 690,
+   "h": 54,
+   "align": "center"
+  },
+  "total_pret": {
+   "x": 1535,
+   "y": 2893,
+   "w": 690,
+   "h": 54,
+   "align": "center",
+   "bold": true
+  },
+  "semnatura_beneficiar": {
+   "x": 930,
+   "y": 3040,
+   "w": 650,
+   "h": 200,
+   "type": "image"
+  }
+ }
+}
