@@ -51,7 +51,17 @@ class DatabaseService {
   /// Current schema version. Bump it together with a new step in [_onUpgrade].
   /// Version 6 - added needs_sync column
   /// Version 7 - added clients.cif and clients.representative
-  static const int _dbVersion = 7;
+  /// Version 8 - added the client's apparatus columns (apparatus_*)
+  static const int _dbVersion = 8;
+
+  static const _apparatusColumns = [
+    'apparatus_manufacturer',
+    'apparatus_model',
+    'apparatus_serial',
+    'apparatus_type',
+    'apparatus_power',
+    'apparatus_fuel',
+  ];
 
   Future<Database> _initDatabase() async {
     final dbPath = await getDatabasesPath();
@@ -101,7 +111,13 @@ class DatabaseService {
         updated_at TEXT,
         needs_sync INTEGER DEFAULT 1,
         cif TEXT DEFAULT '',
-        representative TEXT DEFAULT ''
+        representative TEXT DEFAULT '',
+        apparatus_manufacturer TEXT DEFAULT '',
+        apparatus_model TEXT DEFAULT '',
+        apparatus_serial TEXT DEFAULT '',
+        apparatus_type TEXT DEFAULT '',
+        apparatus_power TEXT DEFAULT '',
+        apparatus_fuel TEXT DEFAULT ''
       )
     ''');
 
@@ -186,6 +202,13 @@ class DatabaseService {
       // their needs_sync flag is left untouched.
       await db.execute("ALTER TABLE clients ADD COLUMN cif TEXT DEFAULT ''");
       await db.execute("ALTER TABLE clients ADD COLUMN representative TEXT DEFAULT ''");
+    }
+
+    if (oldVersion < 8) {
+      // Apparatus data per client: additive, old rows get empty strings.
+      for (final column in _apparatusColumns) {
+        await db.execute("ALTER TABLE clients ADD COLUMN $column TEXT DEFAULT ''");
+      }
     }
   }
 
@@ -325,11 +348,17 @@ class DatabaseService {
           address LIKE ? OR
           holder LIKE ? OR
           cif LIKE ? OR
-          representative LIKE ?
+          representative LIKE ? OR
+          apparatus_manufacturer LIKE ? OR
+          apparatus_model LIKE ? OR
+          apparatus_serial LIKE ?
         )
       ''',
       whereArgs: [
         _currentUserId,
+        searchTerm,
+        searchTerm,
+        searchTerm,
         searchTerm,
         searchTerm,
         searchTerm,

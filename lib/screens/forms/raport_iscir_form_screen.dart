@@ -1061,7 +1061,21 @@ class _RaportIscirFormScreenState extends State<RaportIscirFormScreen> with Tick
 
   Future<void> _loadExistingPage1Data() async {
     try {
-      final formData = widget.form.formData;
+      final saved = widget.form.formData;
+
+      // Pre-fill the apparatus from the client, only for fields this form has
+      // never stored (so values the user saved or cleared are never overwritten).
+      final prefill = Map<String, String>.from(widget.client.apparatusFormData)
+        ..removeWhere((key, _) => saved.containsKey(key));
+      final formData = {...saved, ...prefill};
+
+      if (prefill.isNotEmpty && widget.form.id != null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) {
+            context.read<FormProvider>().saveFormData(widget.form.id!, prefill);
+          }
+        });
+      }
 
       if (formData.isEmpty) {
         print('No existing data to load');

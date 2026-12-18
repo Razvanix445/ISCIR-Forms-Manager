@@ -25,6 +25,12 @@ class _AddEditClientScreenState extends State<AddEditClientScreen> with TickerPr
   final _holderController = TextEditingController();
   final _cifController = TextEditingController();
   final _representativeController = TextEditingController();
+  final _apparatusManufacturerController = TextEditingController();
+  final _apparatusModelController = TextEditingController();
+  final _apparatusSerialController = TextEditingController();
+  final _apparatusTypeController = TextEditingController();
+  final _apparatusPowerController = TextEditingController();
+  final _apparatusFuelController = TextEditingController();
 
   late AnimationController _animationController;
   late Animation<double> _fadeAnimation;
@@ -68,6 +74,12 @@ class _AddEditClientScreenState extends State<AddEditClientScreen> with TickerPr
     _holderController.dispose();
     _cifController.dispose();
     _representativeController.dispose();
+    _apparatusManufacturerController.dispose();
+    _apparatusModelController.dispose();
+    _apparatusSerialController.dispose();
+    _apparatusTypeController.dispose();
+    _apparatusPowerController.dispose();
+    _apparatusFuelController.dispose();
     super.dispose();
   }
 
@@ -83,6 +95,12 @@ class _AddEditClientScreenState extends State<AddEditClientScreen> with TickerPr
     _holderController.text = client.holder;
     _cifController.text = client.cif;
     _representativeController.text = client.representative;
+    _apparatusManufacturerController.text = client.apparatusManufacturer;
+    _apparatusModelController.text = client.apparatusModel;
+    _apparatusSerialController.text = client.apparatusSerial;
+    _apparatusTypeController.text = client.apparatusType;
+    _apparatusPowerController.text = client.apparatusPower;
+    _apparatusFuelController.text = client.apparatusFuel;
   }
 
   @override
@@ -119,6 +137,8 @@ class _AddEditClientScreenState extends State<AddEditClientScreen> with TickerPr
                             _buildCompanySection(),
                             const SizedBox(height: 20),
                             _buildInstallationSection(),
+                            const SizedBox(height: 20),
+                            _buildApparatusSection(),
                             const SizedBox(height: 30),
                             _buildSaveButton(),
                             const SizedBox(height: 20),
@@ -225,6 +245,79 @@ class _AddEditClientScreenState extends State<AddEditClientScreen> with TickerPr
           controller: _representativeController,
           label: 'Reprezentant',
           icon: Icons.supervisor_account_outlined,
+        ),
+      ],
+    );
+  }
+
+  /// The client's apparatus, reused by every report. All fields optional.
+  Widget _buildApparatusSection() {
+    return _buildAnimatedSection(
+      title: 'Date Aparat (opțional)',
+      icon: Icons.precision_manufacturing,
+      delay: 350,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: _buildModernTextField(
+                controller: _apparatusManufacturerController,
+                label: 'Producător',
+                icon: Icons.factory_outlined,
+              ),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: _buildModernTextField(
+                controller: _apparatusModelController,
+                label: 'Model',
+                icon: Icons.precision_manufacturing_outlined,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: _buildModernTextField(
+                controller: _apparatusSerialController,
+                label: 'Serie / An fabricație',
+                icon: Icons.tag,
+              ),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: _buildModernTextField(
+                controller: _apparatusTypeController,
+                label: 'Tip',
+                icon: Icons.category_outlined,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: _buildModernTextField(
+                controller: _apparatusPowerController,
+                label: 'Putere (kW)',
+                icon: Icons.power_outlined,
+              ),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: _buildModernTextField(
+                controller: _apparatusFuelController,
+                label: 'Tip combustibil',
+                icon: Icons.local_gas_station_outlined,
+              ),
+            ),
+          ],
         ),
       ],
     );
@@ -512,6 +605,12 @@ class _AddEditClientScreenState extends State<AddEditClientScreen> with TickerPr
         holder: _holderController.text.trim(),
         cif: _cifController.text.trim(),
         representative: _representativeController.text.trim(),
+        apparatusManufacturer: _apparatusManufacturerController.text.trim(),
+        apparatusModel: _apparatusModelController.text.trim(),
+        apparatusSerial: _apparatusSerialController.text.trim(),
+        apparatusType: _apparatusTypeController.text.trim(),
+        apparatusPower: _apparatusPowerController.text.trim(),
+        apparatusFuel: _apparatusFuelController.text.trim(),
         createdAt: isEditing ? widget.client!.createdAt : now,
         updatedAt: now,
       );

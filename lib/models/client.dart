@@ -16,6 +16,15 @@ class Client {
   /// Legal representative of the company. Optional, same rules as [cif].
   final String representative;
 
+  /// The client's apparatus (one per client). All optional; reused by every
+  /// report type, and used to pre-fill the VTP report.
+  final String apparatusManufacturer;
+  final String apparatusModel;
+  final String apparatusSerial;
+  final String apparatusType;
+  final String apparatusPower;
+  final String apparatusFuel;
+
   final DateTime createdAt;
   final DateTime updatedAt;
   final bool needsSync;
@@ -32,12 +41,37 @@ class Client {
     required this.holder,
     this.cif = '',
     this.representative = '',
+    this.apparatusManufacturer = '',
+    this.apparatusModel = '',
+    this.apparatusSerial = '',
+    this.apparatusType = '',
+    this.apparatusPower = '',
+    this.apparatusFuel = '',
     required this.createdAt,
     required this.updatedAt,
     this.needsSync = true,
   });
 
   String get name => '$firstName $lastName'.trim();
+
+  bool get hasApparatus => apparatusFormData.isNotEmpty;
+
+  /// Apparatus values under the field names of the VTP form. Empty values are
+  /// left out so they never overwrite a form default (e.g. the default type).
+  Map<String, String> get apparatusFormData {
+    final all = {
+      'producator': apparatusManufacturer,
+      'model': apparatusModel,
+      'serie_an_fabricatie': apparatusSerial,
+      'tip': apparatusType,
+      'putere': apparatusPower,
+      'tip_combustibil': apparatusFuel,
+    };
+    return {
+      for (final e in all.entries)
+        if (e.value.trim().isNotEmpty) e.key: e.value.trim(),
+    };
+  }
 
   Map<String, dynamic> toMap() {
     return {
@@ -51,6 +85,12 @@ class Client {
       'holder': holder,
       'cif': cif,
       'representative': representative,
+      'apparatus_manufacturer': apparatusManufacturer,
+      'apparatus_model': apparatusModel,
+      'apparatus_serial': apparatusSerial,
+      'apparatus_type': apparatusType,
+      'apparatus_power': apparatusPower,
+      'apparatus_fuel': apparatusFuel,
       'created_at': createdAt.toIso8601String(),
       'updated_at': updatedAt.toIso8601String(),
     };
@@ -71,6 +111,12 @@ class Client {
       // old Firestore documents) -> default to empty.
       cif: (map['cif'] ?? '').toString(),
       representative: (map['representative'] ?? '').toString(),
+      apparatusManufacturer: (map['apparatus_manufacturer'] ?? '').toString(),
+      apparatusModel: (map['apparatus_model'] ?? '').toString(),
+      apparatusSerial: (map['apparatus_serial'] ?? '').toString(),
+      apparatusType: (map['apparatus_type'] ?? '').toString(),
+      apparatusPower: (map['apparatus_power'] ?? '').toString(),
+      apparatusFuel: (map['apparatus_fuel'] ?? '').toString(),
       createdAt: DateTime.parse(map['created_at']),
       updatedAt: DateTime.parse(map['updated_at']),
       needsSync: (map['needs_sync'] ?? 1) == 1,
@@ -89,6 +135,12 @@ class Client {
     String? holder,
     String? cif,
     String? representative,
+    String? apparatusManufacturer,
+    String? apparatusModel,
+    String? apparatusSerial,
+    String? apparatusType,
+    String? apparatusPower,
+    String? apparatusFuel,
     DateTime? createdAt,
     DateTime? updatedAt,
     bool? needsSync,
@@ -105,6 +157,12 @@ class Client {
       holder: holder ?? this.holder,
       cif: cif ?? this.cif,
       representative: representative ?? this.representative,
+      apparatusManufacturer: apparatusManufacturer ?? this.apparatusManufacturer,
+      apparatusModel: apparatusModel ?? this.apparatusModel,
+      apparatusSerial: apparatusSerial ?? this.apparatusSerial,
+      apparatusType: apparatusType ?? this.apparatusType,
+      apparatusPower: apparatusPower ?? this.apparatusPower,
+      apparatusFuel: apparatusFuel ?? this.apparatusFuel,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       needsSync: needsSync ?? this.needsSync,

@@ -307,6 +307,11 @@ class _ClientDetailScreenState extends State<ClientDetailScreen> with TickerProv
                             [
                               _buildInfoItem(Icons.place, 'Loc Amplasare Aparat', client.installationLocation),
                               _buildInfoItem(Icons.business, 'Deținător', client.holder),
+                              _buildInfoItem(Icons.factory, 'Aparat',
+                                  [client.apparatusManufacturer, client.apparatusModel]
+                                      .where((s) => s.trim().isNotEmpty)
+                                      .join(' ')),
+                              _buildInfoItem(Icons.tag, 'Serie / An fabricație', client.apparatusSerial),
                             ],
                         ),
                       )
