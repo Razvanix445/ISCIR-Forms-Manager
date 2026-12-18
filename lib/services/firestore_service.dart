@@ -94,7 +94,11 @@ class FirestoreService {
 
   Future<void> updateClient(Client client) async {
     if (client.id == null) throw Exception('Client ID is required');
-    await _clientsCollection.doc(client.id.toString()).update(client.toMap());
+    // set+merge instead of update(): re-uploading must work even if the cloud
+    // document was removed by hand, and it never drops fields it doesn't know.
+    await _clientsCollection
+        .doc(client.id.toString())
+        .set(client.toMap(), SetOptions(merge: true));
   }
 
   Future<void> deleteClient(String clientId) async {
@@ -114,6 +118,14 @@ class FirestoreService {
   Future<String> createForm(ISCIRForm form) async {
     final docRef = await _formsCollection.add(form.toFirestoreMap());
     return docRef.id;
+  }
+
+  /// Writes [form] into the existing cloud document [firestoreId] (creating it
+  /// if it is missing). Used when a form that was already uploaded is edited.
+  Future<void> upsertForm(String firestoreId, ISCIRForm form) async {
+    await _formsCollection
+        .doc(firestoreId)
+        .set(form.toFirestoreMap(), SetOptions(merge: true));
   }
 
   Future<List<ISCIRForm>> getFormsByClient(String clientId) async {

@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -13,8 +14,29 @@ class DatabaseService {
 
   DatabaseService._();
 
+  /// Tests only: pretend this user is logged in (avoids touching Firebase).
+  @visibleForTesting
+  static String? debugUserId;
+
+  /// Tests only: use an already opened database instead of the app's file.
+  @visibleForTesting
+  static void debugUseDatabase(Database? db) => _database = db;
+
+  /// Tests only: opens an empty in-memory database with the current schema and
+  /// makes the service use it. Needs a `databaseFactory` to be set up first.
+  @visibleForTesting
+  static Future<Database> debugOpenInMemory() async {
+    final db = await openDatabase(
+      inMemoryDatabasePath,
+      version: _dbVersion,
+      onCreate: instance._onCreate,
+    );
+    _database = db;
+    return db;
+  }
+
   /// Get current user ID from Firebase Auth
-  String? get _currentUserId => FirebaseAuth.instance.currentUser?.uid;
+  String? get _currentUserId => debugUserId ?? FirebaseAuth.instance.currentUser?.uid;
 
   Future<Database> get database async {
     if (_database != null) return _database!;
@@ -461,20 +483,33 @@ class DatabaseService {
   /// FORM DATA OPERATIONS
   /// ============================================
 
-  Future<void> saveFormData(int formId, Map<String, dynamic> formData) async {
+  /// Writes [formData] for [formId].
+  ///
+  /// By default the form is also flagged `needs_sync = 1`, so an edit to a
+  /// form that was already uploaded gets picked up by the next upload. Pass
+  /// `markNeedsSync: false` only when the data is a copy of what the cloud
+  /// already has (i.e. while downloading).
+  Future<void> saveFormData(int formId, Map<String, dynamic> formData,
+      {bool markNeedsSync = true}) async {
     final db = await database;
 
-    for (var entry in formData.entries) {
-      await db.insert(
-        'form_data',
-        {
-          'form_id': formId,
-          'field_name': entry.key,
-          'field_value': entry.value.toString(),
-        },
-        conflictAlgorithm: ConflictAlgorithm.replace,
-      );
-    }
+    await db.transaction((txn) async {
+      for (var entry in formData.entries) {
+        await txn.insert(
+          'form_data',
+          {
+            'form_id': formId,
+            'field_name': entry.key,
+            'field_value': entry.value.toString(),
+          },
+          conflictAlgorithm: ConflictAlgorithm.replace,
+        );
+      }
+
+      if (markNeedsSync && formData.isNotEmpty) {
+        await _markFormEdited(txn, formId);
+      }
+    });
   }
 
   Future<Map<String, dynamic>> getFormData(int formId) async {
@@ -527,14 +562,30 @@ class DatabaseService {
   /// Save a single form field (used during form editing)
   Future<void> saveFormField(int formId, String fieldName, String fieldValue) async {
     final db = await database;
-    await db.insert(
-      'form_data',
+    await db.transaction((txn) async {
+      await txn.insert(
+        'form_data',
+        {
+          'form_id': formId,
+          'field_name': fieldName,
+          'field_value': fieldValue,
+        },
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
+      await _markFormEdited(txn, formId);
+    });
+  }
+
+  /// Flags a form as changed since its last upload.
+  Future<void> _markFormEdited(DatabaseExecutor db, int formId) async {
+    await db.update(
+      'forms',
       {
-        'form_id': formId,
-        'field_name': fieldName,
-        'field_value': fieldValue,
+        'needs_sync': 1,
+        'updated_at': DateTime.now().toIso8601String(),
       },
-      conflictAlgorithm: ConflictAlgorithm.replace,
+      where: 'id = ?',
+      whereArgs: [formId],
     );
   }
 }

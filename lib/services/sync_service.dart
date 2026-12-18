@@ -115,8 +115,9 @@ class SyncService {
   }
 
   /// Save form data locally (no cloud upload)
-  Future<bool> saveFormData(int formId, Map<String, dynamic> formData) async {
-    await DatabaseService.instance.saveFormData(formId, formData);
+  Future<bool> saveFormData(int formId, Map<String, dynamic> formData,
+      {bool markNeedsSync = true}) async {
+    await DatabaseService.instance.saveFormData(formId, formData, markNeedsSync: markNeedsSync);
     return true;
   }
 
@@ -273,25 +274,8 @@ class SyncService {
           final localFormId = formRow['id'] as int;
 
           try {
-            // Load complete form with data
-            final form = await DatabaseService.instance.getForm(localFormId);
-            if (form == null) {
-              print('⚠️ Form $localFormId not found');
-              result.failForms++;
-              result.errors.add('Formular #$localFormId nu a fost găsit local');
-              continue;
-            }
-
-            // Upload form with the client's firestore_id
-            final formForFirebase = form.copyWith(clientId: clientFirestoreId);
-            final formFirestoreId = await FirestoreService.instance.createForm(formForFirebase);
-
-            // Update local form with firestore_id and mark as synced
-            await DatabaseService.instance.updateFormFirestoreId(localFormId, formFirestoreId);
-
-            print('✅ Form uploaded with Firestore ID: $formFirestoreId');
+            await _uploadForm(localFormId, clientFirestoreId);
             result.successForms++;
-
           } catch (e) {
             print('❌ Failed to upload form $localFormId: $e');
             result.failForms++;
@@ -339,25 +323,8 @@ class SyncService {
         final localFormId = formRow['id'] as int;
 
         try {
-          // Load complete form with data
-          final form = await DatabaseService.instance.getForm(localFormId);
-          if (form == null) {
-            print('⚠️ Form $localFormId not found');
-            result.failForms++;
-            result.errors.add('Formular #$localFormId nu a fost găsit local');
-            continue;
-          }
-
-          // Upload form with the client's firestore_id
-          final formForFirebase = form.copyWith(clientId: clientFirestoreId);
-          final formFirestoreId = await FirestoreService.instance.createForm(formForFirebase);
-
-          // Update local form with firestore_id and mark as synced
-          await DatabaseService.instance.updateFormFirestoreId(localFormId, formFirestoreId);
-
-          print('✅ Form uploaded with Firestore ID: $formFirestoreId');
+          await _uploadForm(localFormId, clientFirestoreId);
           result.successForms++;
-
         } catch (e) {
           print('❌ Failed to upload form $localFormId: $e');
           result.failForms++;
@@ -375,6 +342,45 @@ class SyncService {
     result.remainingForms = remaining['totalForms'] as int;
 
     return result;
+  }
+
+  /// Uploads one local form to Firestore and marks it as synced.
+  ///
+  /// A form that already has a `firestore_id` is UPDATED in place; only a form
+  /// that was never uploaded gets a new document. (Creating a new document for
+  /// every re-upload used to duplicate forms in the cloud.)
+  ///
+  /// Throws if the form is missing locally or the upload fails; the local
+  /// `needs_sync` flag is cleared only after the cloud write succeeded.
+  Future<void> _uploadForm(int localFormId, String clientFirestoreId) async {
+    final db = await DatabaseService.instance.database;
+
+    final form = await DatabaseService.instance.getForm(localFormId);
+    if (form == null) {
+      throw Exception('Formularul nu a fost găsit local');
+    }
+
+    final rows = await db.query(
+      'forms',
+      columns: ['firestore_id'],
+      where: 'id = ?',
+      whereArgs: [localFormId],
+    );
+    final existingId = rows.isEmpty ? null : rows.first['firestore_id'] as String?;
+
+    final formForCloud = form.copyWith(clientId: clientFirestoreId);
+
+    final String firestoreId;
+    if (existingId != null && existingId.isNotEmpty) {
+      await FirestoreService.instance.upsertForm(existingId, formForCloud);
+      firestoreId = existingId;
+      print('✅ Form $localFormId updated in cloud ($firestoreId)');
+    } else {
+      firestoreId = await FirestoreService.instance.createForm(formForCloud);
+      print('✅ Form $localFormId created in cloud ($firestoreId)');
+    }
+
+    await DatabaseService.instance.updateFormFirestoreId(localFormId, firestoreId);
   }
 
   /// Keeps error messages short enough for a dialog.
@@ -468,7 +474,11 @@ class SyncService {
 
           // Save form data if exists
           if (cloudForm.formData.isNotEmpty) {
-            await DatabaseService.instance.saveFormData(localFormId, cloudForm.formData);
+            await DatabaseService.instance.saveFormData(
+              localFormId,
+              cloudForm.formData,
+              markNeedsSync: false, // identical to the cloud copy
+            );
           }
 
           newForms++;
