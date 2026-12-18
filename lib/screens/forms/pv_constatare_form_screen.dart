@@ -135,6 +135,15 @@ class _PvConstatareFormScreenState extends State<PvConstatareFormScreen> {
     if (data != null && mounted) Navigator.pop(context);
   }
 
+  Future<void> _autoSaveAndPop() async {
+    if (_loading) {
+      Navigator.pop(context);
+      return;
+    }
+    final data = await _save();
+    if (data != null && mounted) Navigator.pop(context);
+  }
+
   Future<void> _generatePdf() async {
     final data = await _save();
     if (data == null || !mounted) return;
@@ -178,110 +187,116 @@ class _PvConstatareFormScreenState extends State<PvConstatareFormScreen> {
   @override
   Widget build(BuildContext context) {
     const money = TextInputType.numberWithOptions(decimal: true);
-    return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
-      body: GradientBackground(
-        child: Column(
-          children: [
-            ModernHeader(
-              title: 'Proces verbal de constatare',
-              subtitle: '${widget.client.name} - Nr. ${_c['report_no']?.text ?? ''}',
-            ),
-            Expanded(
-              child: _loading
-                  ? const Center(child: CircularProgressIndicator())
-                  : SingleChildScrollView(
-                      padding: const EdgeInsets.fromLTRB(20, 20, 20, 120),
-                      child: Column(
-                        children: [
-                          ModernCard(
-                            title: 'Date proces verbal',
-                            icon: Icons.assignment,
-                            iconColor: Colors.deepOrange,
-                            child: ModernRow(children: [
-                              _field('report_no', type: TextInputType.number),
-                              _field('data'),
-                            ]),
-                          ),
-                          _gap(),
-                          ModernCard(
-                            title: 'Beneficiar',
-                            icon: Icons.person,
-                            iconColor: Colors.blue,
-                            child: Column(children: [
-                              ModernRow(children: [_field('nume')]),
-                              ModernRow(children: [_field('locatia'), _field('telefon')]),
-                            ]),
-                          ),
-                          _gap(),
-                          ModernCard(
-                            title: 'Aparat',
-                            icon: Icons.precision_manufacturing,
-                            iconColor: Colors.green,
-                            child: Column(children: [
-                              ModernRow(children: [_field('marca'), _field('model')]),
-                              ModernRow(children: [_field('serie')]),
-                            ]),
-                          ),
-                          _gap(),
-                          ModernCard(
-                            title: 'Constatare',
-                            icon: Icons.report_problem,
-                            iconColor: Colors.orange,
-                            child: Column(children: [
-                              ModernRow(children: [_field('descriere', maxLines: 4)]),
-                              ModernRow(children: [_field('cauze', maxLines: 3)]),
-                              ModernRow(children: [_field('recomandari', maxLines: 3)]),
-                            ]),
-                          ),
-                          _gap(),
-                          ModernCard(
-                            title: 'Deviz (max. ${PvDocuments.devizRows} poziții)',
-                            icon: Icons.request_quote,
-                            iconColor: Colors.purple,
-                            child: Column(children: [
-                              for (var i = 1; i <= PvDocuments.devizRows; i++)
-                                ModernRow(children: [
-                                  _field('deviz_${i}_desc', label: 'Poziția $i', icon: Icons.label),
-                                  _field('deviz_${i}_pret', label: 'Preț (lei)', type: money, icon: Icons.payments),
-                                ]),
-                              ModernRow(children: [_field('manopera_pret', type: money)]),
-                              Container(
-                                key: const Key('pv_total'),
-                                width: double.infinity,
-                                padding: const EdgeInsets.all(16),
-                                decoration: BoxDecoration(
-                                  color: Colors.deepOrange.withOpacity(0.08),
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                child: Text(
-                                  'Total deviz: ${Anexa1.lei(PvDocuments.devizTotal(_collect()))}',
-                                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
-                                ),
-                              ),
-                            ]),
-                          ),
-                          _gap(),
-                          ModernCard(
-                            title: 'Semnătura beneficiarului',
-                            icon: Icons.draw,
-                            iconColor: Colors.deepOrange,
-                            child: DrawingSignatureField(
-                              label: '',
-                              signatureKey: 'semnatura_beneficiar',
-                              existingSignature: _signature,
-                              onSignatureChanged: (_, bytes) => _signature = bytes,
-                              height: 120,
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _autoSaveAndPop();
+      },
+      child: Scaffold(
+        backgroundColor: const Color(0xFFF8FAFC),
+        body: GradientBackground(
+          child: Column(
+            children: [
+              ModernHeader(
+                title: 'Proces verbal de constatare',
+                subtitle: '${widget.client.name} - Nr. ${_c['report_no']?.text ?? ''}',
+              ),
+              Expanded(
+                child: _loading
+                    ? const Center(child: CircularProgressIndicator())
+                    : SingleChildScrollView(
+                        padding: const EdgeInsets.fromLTRB(20, 20, 20, 120),
+                        child: Column(
+                          children: [
+                            ModernCard(
+                              title: 'Date proces verbal',
+                              icon: Icons.assignment,
+                              iconColor: Colors.deepOrange,
+                              child: ModernRow(children: [
+                                _field('report_no', type: TextInputType.number),
+                                _field('data'),
+                              ]),
                             ),
-                          ),
-                        ],
+                            _gap(),
+                            ModernCard(
+                              title: 'Beneficiar',
+                              icon: Icons.person,
+                              iconColor: Colors.blue,
+                              child: Column(children: [
+                                ModernRow(children: [_field('nume')]),
+                                ModernRow(children: [_field('locatia'), _field('telefon')]),
+                              ]),
+                            ),
+                            _gap(),
+                            ModernCard(
+                              title: 'Aparat',
+                              icon: Icons.precision_manufacturing,
+                              iconColor: Colors.green,
+                              child: Column(children: [
+                                ModernRow(children: [_field('marca'), _field('model')]),
+                                ModernRow(children: [_field('serie')]),
+                              ]),
+                            ),
+                            _gap(),
+                            ModernCard(
+                              title: 'Constatare',
+                              icon: Icons.report_problem,
+                              iconColor: Colors.orange,
+                              child: Column(children: [
+                                ModernRow(children: [_field('descriere', maxLines: 4)]),
+                                ModernRow(children: [_field('cauze', maxLines: 3)]),
+                                ModernRow(children: [_field('recomandari', maxLines: 3)]),
+                              ]),
+                            ),
+                            _gap(),
+                            ModernCard(
+                              title: 'Deviz (max. ${PvDocuments.devizRows} poziții)',
+                              icon: Icons.request_quote,
+                              iconColor: Colors.purple,
+                              child: Column(children: [
+                                for (var i = 1; i <= PvDocuments.devizRows; i++)
+                                  ModernRow(children: [
+                                    _field('deviz_${i}_desc', label: 'Poziția $i', icon: Icons.label),
+                                    _field('deviz_${i}_pret', label: 'Preț (lei)', type: money, icon: Icons.payments),
+                                  ]),
+                                ModernRow(children: [_field('manopera_pret', type: money)]),
+                                Container(
+                                  key: const Key('pv_total'),
+                                  width: double.infinity,
+                                  padding: const EdgeInsets.all(16),
+                                  decoration: BoxDecoration(
+                                    color: Colors.deepOrange.withOpacity(0.08),
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                  child: Text(
+                                    'Total deviz: ${Anexa1.lei(PvDocuments.devizTotal(_collect()))}',
+                                    style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+                                  ),
+                                ),
+                              ]),
+                            ),
+                            _gap(),
+                            ModernCard(
+                              title: 'Semnătura beneficiarului',
+                              icon: Icons.draw,
+                              iconColor: Colors.deepOrange,
+                              child: DrawingSignatureField(
+                                label: '',
+                                signatureKey: 'semnatura_beneficiar',
+                                existingSignature: _signature,
+                                onSignatureChanged: (_, bytes) => _signature = bytes,
+                                height: 120,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-            ),
-          ],
+              ),
+            ],
+          ),
         ),
+        bottomNavigationBar: _loading ? null : _actionBar(),
       ),
-      bottomNavigationBar: _loading ? null : _actionBar(),
     );
   }
 

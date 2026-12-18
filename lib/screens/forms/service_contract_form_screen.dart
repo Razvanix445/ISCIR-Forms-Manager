@@ -147,6 +147,15 @@ class _ServiceContractFormScreenState extends State<ServiceContractFormScreen> {
     if (data != null && mounted) Navigator.pop(context);
   }
 
+  Future<void> _autoSaveAndPop() async {
+    if (_loading) {
+      Navigator.pop(context);
+      return;
+    }
+    final data = await _save();
+    if (data != null && mounted) Navigator.pop(context);
+  }
+
   Future<void> _generatePdf() async {
     final data = await _save();
     if (data == null || !mounted) return;
@@ -319,27 +328,33 @@ class _ServiceContractFormScreenState extends State<ServiceContractFormScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
-      body: GradientBackground(
-        child: Column(
-          children: [
-            ModernHeader(
-              title: 'Contract de service',
-              subtitle: '${widget.client.name} - Nr. ${_c['report_no']?.text ?? ''}',
-            ),
-            Expanded(
-              child: _loading
-                  ? const Center(child: CircularProgressIndicator())
-                  : SingleChildScrollView(
-                      padding: const EdgeInsets.fromLTRB(20, 20, 20, 120),
-                      child: Column(children: _sections()),
-                    ),
-            ),
-          ],
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _autoSaveAndPop();
+      },
+      child: Scaffold(
+        backgroundColor: const Color(0xFFF8FAFC),
+        body: GradientBackground(
+          child: Column(
+            children: [
+              ModernHeader(
+                title: 'Contract de service',
+                subtitle: '${widget.client.name} - Nr. ${_c['report_no']?.text ?? ''}',
+              ),
+              Expanded(
+                child: _loading
+                    ? const Center(child: CircularProgressIndicator())
+                    : SingleChildScrollView(
+                        padding: const EdgeInsets.fromLTRB(20, 20, 20, 120),
+                        child: Column(children: _sections()),
+                      ),
+              ),
+            ],
+          ),
         ),
+        bottomNavigationBar: _loading ? null : _actionBar(),
       ),
-      bottomNavigationBar: _loading ? null : _actionBar(),
     );
   }
 
