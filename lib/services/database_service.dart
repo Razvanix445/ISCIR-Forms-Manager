@@ -1,9 +1,11 @@
 import 'dart:convert';
+import 'dart:io';
 import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../models/client.dart';
 import '../models/form.dart';
+import 'db_backup_service.dart';
 
 class DatabaseService {
   static final DatabaseService instance = DatabaseService._();
@@ -20,13 +22,23 @@ class DatabaseService {
     return _database!;
   }
 
+  /// Current schema version. Bump it together with a new step in [_onUpgrade].
+  /// Version 6 - added needs_sync column
+  static const int _dbVersion = 6;
+
   Future<Database> _initDatabase() async {
     final dbPath = await getDatabasesPath();
     final path = join(dbPath, 'iscir_forms.db');
 
+    // Safety copy of the existing data BEFORE any migration touches it.
+    await DbBackupService.backupBeforeMigration(
+      dbFile: File(path),
+      targetVersion: _dbVersion,
+    );
+
     return await openDatabase(
       path,
-      version: 6,  // Version 6 - added needs_sync column
+      version: _dbVersion,
       onCreate: _onCreate,
       onUpgrade: _onUpgrade,
     );

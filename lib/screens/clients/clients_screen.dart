@@ -715,11 +715,11 @@ class _ClientsScreenState extends State<ClientsScreen> with TickerProviderStateM
       Navigator.pop(context); // Close progress dialog
 
       // Show results dialog
-      final successClients = results['successClients'] ?? 0;
-      final failClients = results['failClients'] ?? 0;
-      final successForms = results['successForms'] ?? 0;
-      final failForms = results['failForms'] ?? 0;
-      final allSuccess = failClients == 0 && failForms == 0;
+      final successClients = results.successClients;
+      final failClients = results.failClients;
+      final successForms = results.successForms;
+      final failForms = results.failForms;
+      final allSuccess = results.fullySynced;
 
       showDialog(
         context: context,
@@ -785,7 +785,50 @@ class _ClientsScreenState extends State<ClientsScreen> with TickerProviderStateM
                     ),
                   ],
                 ),
+                if (results.errors.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Container(
+                    constraints: const BoxConstraints(maxHeight: 160),
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: Colors.red.withOpacity(0.06),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: SingleChildScrollView(
+                      child: Text(
+                        results.errors.join('\n\n'),
+                        style: const TextStyle(fontSize: 12, color: Colors.red),
+                      ),
+                    ),
+                  ),
+                ],
               ],
+              if (results.remainingClients > 0 || results.remainingForms > 0) ...[
+                const SizedBox(height: 8),
+                Text(
+                  'Încă nesincronizate: ${results.remainingClients} clienți, ${results.remainingForms} formulare',
+                  style: const TextStyle(fontSize: 14, color: Colors.orange),
+                ),
+              ],
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: (allSuccess ? Colors.green : Colors.orange).withOpacity(0.1),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  allSuccess
+                      ? 'Toate datele sunt în cloud. Poți actualiza aplicația în siguranță.'
+                      : 'Nu instala o versiune nouă a aplicației până când nu apare "Toate datele sunt în cloud".',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: allSuccess ? Colors.green.shade800 : Colors.orange.shade800,
+                  ),
+                ),
+              ),
             ],
           ),
           actions: [

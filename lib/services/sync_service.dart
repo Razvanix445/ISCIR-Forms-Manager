@@ -5,6 +5,27 @@ import 'firestore_service.dart';
 import '../models/client.dart';
 import '../models/form.dart';
 
+/// Outcome of [SyncService.manualUploadToCloud].
+class UploadResult {
+  int successClients = 0;
+  int failClients = 0;
+  int successForms = 0;
+  int failForms = 0;
+
+  /// Human readable description of every item that failed (name + reason).
+  final List<String> errors = [];
+
+  /// Clients/forms still marked as not synced AFTER the upload finished.
+  int remainingClients = 0;
+  int remainingForms = 0;
+
+  bool get hasFailures => failClients > 0 || failForms > 0;
+
+  /// True only when nothing failed and nothing is left to upload, i.e. it is
+  /// safe to install an app update.
+  bool get fullySynced => !hasFailures && remainingClients == 0 && remainingForms == 0;
+}
+
 class SyncService {
   static final SyncService instance = SyncService._();
 
@@ -173,15 +194,12 @@ class SyncService {
   }
 
   /// Manually upload all unsynced data to cloud
-  Future<Map<String, int>> manualUploadToCloud() async {
+  Future<UploadResult> manualUploadToCloud() async {
     if (!await isOnline()) {
       throw Exception('No internet connection');
     }
 
-    int successClients = 0;
-    int failClients = 0;
-    int successForms = 0;
-    int failForms = 0;
+    final result = UploadResult();
 
     final db = await DatabaseService.instance.database;
 
@@ -240,7 +258,7 @@ class SyncService {
           print('✅ Client created with Firestore ID: $clientFirestoreId');
         }
 
-        successClients++;
+        result.successClients++;
 
         // Now upload all forms for this client that need syncing
         final clientForms = await db.query(
@@ -259,7 +277,8 @@ class SyncService {
             final form = await DatabaseService.instance.getForm(localFormId);
             if (form == null) {
               print('⚠️ Form $localFormId not found');
-              failForms++;
+              result.failForms++;
+              result.errors.add('Formular #$localFormId nu a fost găsit local');
               continue;
             }
 
@@ -271,17 +290,19 @@ class SyncService {
             await DatabaseService.instance.updateFormFirestoreId(localFormId, formFirestoreId);
 
             print('✅ Form uploaded with Firestore ID: $formFirestoreId');
-            successForms++;
+            result.successForms++;
 
           } catch (e) {
             print('❌ Failed to upload form $localFormId: $e');
-            failForms++;
+            result.failForms++;
+            result.errors.add('Formular #$localFormId (${client.name}): ${_shortError(e)}');
           }
         }
 
       } catch (e) {
         print('❌ Failed to upload client $localClientId: $e');
-        failClients++;
+        result.failClients++;
+        result.errors.add('Client ${client.name}: ${_shortError(e)}');
       }
     }
 
@@ -322,7 +343,8 @@ class SyncService {
           final form = await DatabaseService.instance.getForm(localFormId);
           if (form == null) {
             print('⚠️ Form $localFormId not found');
-            failForms++;
+            result.failForms++;
+            result.errors.add('Formular #$localFormId nu a fost găsit local');
             continue;
           }
 
@@ -334,23 +356,31 @@ class SyncService {
           await DatabaseService.instance.updateFormFirestoreId(localFormId, formFirestoreId);
 
           print('✅ Form uploaded with Firestore ID: $formFirestoreId');
-          successForms++;
+          result.successForms++;
 
         } catch (e) {
           print('❌ Failed to upload form $localFormId: $e');
-          failForms++;
+          result.failForms++;
+          result.errors.add('Formular #$localFormId: ${_shortError(e)}');
         }
       }
     }
 
-    print('📊 Upload complete: $successClients clients, $successForms forms uploaded');
+    print('📊 Upload complete: ${result.successClients} clients, ${result.successForms} forms uploaded');
 
-    return {
-      'successClients': successClients,
-      'failClients': failClients,
-      'successForms': successForms,
-      'failForms': failForms,
-    };
+    // Re-check what is still not synced so the UI can say whether it is safe
+    // to update the app.
+    final remaining = await getUnsyncedSummary();
+    result.remainingClients = remaining['totalClients'] as int;
+    result.remainingForms = remaining['totalForms'] as int;
+
+    return result;
+  }
+
+  /// Keeps error messages short enough for a dialog.
+  String _shortError(Object e) {
+    final text = e.toString().replaceFirst('Exception: ', '');
+    return text.length > 140 ? '${text.substring(0, 140)}…' : text;
   }
 
   /// Manually download all data from cloud (additive only - never deletes local data)
