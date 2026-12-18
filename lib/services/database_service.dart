@@ -572,15 +572,24 @@ class DatabaseService {
   /// REPORT NUMBER OPERATIONS
   /// ============================================
 
-  Future<int> getLastReportNumber() async {
+  Future<int> getLastReportNumber([FormType type = FormType.raportIscir]) async {
     if (_currentUserId == null) return 0;
 
     final db = await database;
+    // Old forms have 'Anexa 3' or no type at all: both are VTP.
+    final others = FormType.values
+        .where((t) => t != FormType.raportIscir)
+        .map((t) => "'${t.code}'")
+        .join(', ');
+    final typeFilter = type == FormType.raportIscir
+        ? "(form_type IS NULL OR form_type NOT IN ($others))"
+        : "form_type = '${type.code}'";
     final result = await db.rawQuery('''
-      SELECT report_number 
+      SELECT report_number
       FROM forms 
       WHERE user_id = ? AND report_number IS NOT NULL AND report_number != ''
-      ORDER BY CAST(report_number AS INTEGER) DESC 
+        AND $typeFilter
+      ORDER BY CAST(report_number AS INTEGER) DESC
       LIMIT 1
     ''', [_currentUserId]);
 
@@ -593,8 +602,9 @@ class DatabaseService {
   }
 
   /// Get highest report number for generating new report numbers
-  Future<int> getHighestReportNumber() async {
-    return await getLastReportNumber();
+  /// Each type has its own counter (VTP, service contract, PV).
+  Future<int> getHighestReportNumber([FormType type = FormType.raportIscir]) async {
+    return await getLastReportNumber(type);
   }
 
   /// Save a single form field (used during form editing)

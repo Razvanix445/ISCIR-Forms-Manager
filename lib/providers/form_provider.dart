@@ -61,7 +61,7 @@ class FormProvider with ChangeNotifier {
 
       final now = DateTime.now();
 
-      final highestReportNumber = await DatabaseService.instance.getHighestReportNumber();
+      final highestReportNumber = await DatabaseService.instance.getHighestReportNumber(formType);
       final autoReportNumber = (highestReportNumber + 1).toString();
 
       print('DEBUG: Generated report number: $autoReportNumber (highest was $highestReportNumber)');

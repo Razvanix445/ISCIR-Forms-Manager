@@ -1,15 +1,40 @@
 import 'package:flutter/material.dart';
 
+/// Kinds of records stored in the `forms` table.
+///
+/// [raportIscir] is the VTP report (its stored code stays 'Anexa 3' so every
+/// form created by older versions keeps loading as VTP). Livret and the
+/// installation declaration are generated from a VTP form and are not stored.
+/// [service] is one service job: contract + Anexa 1 + repair declaration.
 enum FormType {
-  raportIscir('Anexa 3', 'Raport de verificări');
+  raportIscir('Anexa 3', 'Raport de verificări (VTP)', 'vtp'),
+  service('Service', 'Contract de service', 'contract'),
+  pvConstatare('PV Constatare', 'Proces verbal de constatare', 'pv');
 
-  const FormType(this.code, this.description);
+  const FormType(this.code, this.description, this.numberSequence);
   final String code;
   final String description;
 
+  /// Forms of the same sequence share one counter (service contract, Anexa 1
+  /// and the repair declaration all use the contract number).
+  final String numberSequence;
+
   String get templatePath => 'assets/templates/raport_iscir.pdf';
 
-  IconData get icon => Icons.assignment;
+  IconData get icon => switch (this) {
+        FormType.raportIscir => Icons.assignment,
+        FormType.service => Icons.handyman,
+        FormType.pvConstatare => Icons.fact_check,
+      };
+
+  /// Unknown, empty or missing codes (old data) are VTP reports.
+  static FormType fromCode(Object? code) {
+    final text = code?.toString().trim();
+    for (final t in FormType.values) {
+      if (t.code == text) return t;
+    }
+    return FormType.raportIscir;
+  }
 }
 
 class ISCIRForm {
@@ -60,7 +85,7 @@ class ISCIRForm {
     return ISCIRForm(
       id: map['id']?.toString(),
       clientId: map['client_id']?.toString() ?? map['clientId']?.toString() ?? '',
-      formType: FormType.raportIscir, // Always raportIscir now
+      formType: FormType.fromCode(map['form_type'] ?? map['formType']),
       reportNumber: map['report_number'] ?? map['reportNumber'] ?? '',
       reportDate: DateTime.parse(map['report_date'] ?? map['reportDate']),
       createdAt: DateTime.parse(map['created_at'] ?? map['createdAt']),
