@@ -6,6 +6,7 @@ import '../models/form.dart';
 import 'anexa1.dart';
 import 'export_document.dart';
 import 'template_pdf.dart';
+import 'vtp_documents.dart';
 
 /// Documents of a service report (contract). Anexa 1 and the repair
 /// declaration are added to [build] as they are implemented; they all use
@@ -110,6 +111,29 @@ class ServiceDocuments {
     );
   }
 
+  /// "tip / model / serie" of the apparatus repaired, from the client's
+  /// apparatus data until the user edits it in the form.
+  static String apparatusDefault(Client c) => VtpDocuments.apparatusLine(c.apparatusFormData);
+
+  static Map<String, String> declaratieValues(ISCIRForm form, Client client, Map<String, dynamic> d) => {
+        'nr': number(form, d),
+        'aparat': pick(d, 'aparat_reparat', apparatusDefault(client)),
+        'locul_data': '${VtpDocuments.issuePlace}, ${date(form, d)}',
+        'personal_rsl': VtpDocuments.rslPerson,
+      };
+
+  static Future<ExportDocument> declaratieReparare(ISCIRForm form, Client client, Map<String, dynamic> d) async {
+    final bytes = await TemplatePdf.renderSinglePage(
+      'declaratie_reparare',
+      values: declaratieValues(form, client, d),
+    );
+    return ExportDocument(
+      label: 'Declarație reparare',
+      fileName: 'DeclaratieReparare_${_fileSafe(client.name)}_${_fileSafe(number(form, d))}.pdf',
+      bytes: bytes,
+    );
+  }
+
   static Future<List<ExportDocument>> build({
     required ISCIRForm form,
     required Client client,
@@ -118,6 +142,7 @@ class ServiceDocuments {
     return [
       await contract(form, client, formData),
       await anexa1(form, client, formData),
+      await declaratieReparare(form, client, formData),
     ];
   }
 }

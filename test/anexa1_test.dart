@@ -169,7 +169,7 @@ void main() {
 
     test('a service report exports the contract and Anexa 1', () async {
       final docs = await ServiceDocuments.build(form: form, client: client, formData: {k('km'): '10'});
-      expect(docs.map((d) => d.label), ['Contract', 'Anexa 1']);
+      expect(docs.map((d) => d.label), ['Contract', 'Anexa 1', 'Declarație reparare']);
       expect(docs[1].fileName, 'Anexa1_Ion_Popescu_5.pdf');
       for (final d in docs) {
         expect(String.fromCharCodes(d.bytes.sublist(0, 5)), '%PDF-');

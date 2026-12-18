@@ -41,6 +41,7 @@ class _ServiceContractFormScreenState extends State<ServiceContractFormScreen> {
     'reprezentant',
     'servicii',
     'garantie_luni',
+    'aparat_reparat',
   ];
 
   static const _labels = {
@@ -58,6 +59,7 @@ class _ServiceContractFormScreenState extends State<ServiceContractFormScreen> {
     'reprezentant': 'Reprezentant',
     'servicii': 'Servicii prestate',
     'garantie_luni': 'Garanție (luni)',
+    'aparat_reparat': 'Aparat reparat (tip / model / serie)',
   };
 
   final Map<String, TextEditingController> _c = {};
@@ -96,6 +98,10 @@ class _ServiceContractFormScreenState extends State<ServiceContractFormScreen> {
     for (final entry in _c.entries) {
       if (entry.key.startsWith('a1_')) {
         entry.value.text = saved[entry.key]?.toString() ?? '';
+        continue;
+      }
+      if (entry.key == 'aparat_reparat') {
+        entry.value.text = ServiceDocuments.pick(saved, 'aparat_reparat', ServiceDocuments.apparatusDefault(widget.client));
         continue;
       }
       final key = entry.key == 'report_no' ? 'contract_nr' : entry.key;
@@ -270,6 +276,7 @@ class _ServiceContractFormScreenState extends State<ServiceContractFormScreen> {
                     _row([_field('cif'), _field('reprezentant')]),
                     _row([_field('servicii', maxLines: 3)]),
                     _row([_field('garantie_luni', type: TextInputType.number)]),
+                    _row([_field('aparat_reparat')]),
                     ..._anexaSection(),
                     const Text('Semnătura beneficiarului', style: TextStyle(fontWeight: FontWeight.w600)),
                     const SizedBox(height: 8),

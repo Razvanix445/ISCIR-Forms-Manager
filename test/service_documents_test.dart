@@ -35,6 +35,7 @@ ISCIRForm _form({String number = '7'}) => ISCIRForm(
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  declarationTests();
 
   group('contract values', () {
     test('a new contract takes what the client has and leaves the rest blank', () {
@@ -91,8 +92,36 @@ void main() {
 
   test('the contract renders as a PDF with a safe file name', () async {
     final docs = await ServiceDocuments.build(form: _form(number: '1/2'), client: _client(), formData: {});
-    expect(docs.map((d) => d.label), ['Contract', 'Anexa 1']);
+    expect(docs.map((d) => d.label), ['Contract', 'Anexa 1', 'Declarație reparare']);
     expect(String.fromCharCodes(docs.first.bytes.sublist(0, 5)), '%PDF-');
     expect(docs.first.fileName, 'Contract_Ion_Popescu_1_2.pdf');
+  });
+}
+
+void declarationTests() {
+  group('repair declaration', () {
+    test('uses the contract number, the client apparatus and the RSL person', () {
+      final c = _client().copyWith(
+        apparatusManufacturer: 'Vaillant',
+        apparatusModel: 'ecoTEC',
+        apparatusType: 'C12',
+        apparatusSerial: 'SN1',
+      );
+      final v = ServiceDocuments.declaratieValues(_form(number: '7'), c, {});
+      expect(v['nr'], '7');
+      expect(v['aparat'], 'Vaillant ecoTEC / C12 / SN1');
+      expect(v['locul_data'], 'Gardani, 05.03.2026');
+      expect(v['personal_rsl'], 'Călăuz Adrian');
+    });
+
+    test('an edited apparatus wins, even when emptied', () {
+      final c = _client().copyWith(apparatusManufacturer: 'Vaillant');
+      expect(ServiceDocuments.declaratieValues(_form(), c, {'aparat_reparat': 'Bosch X'})['aparat'], 'Bosch X');
+      expect(ServiceDocuments.declaratieValues(_form(), c, {'aparat_reparat': ''})['aparat'], '');
+    });
+
+    test('no apparatus data gives an empty line, not an error', () {
+      expect(ServiceDocuments.declaratieValues(_form(), _client(), {})['aparat'], '');
+    });
   });
 }
