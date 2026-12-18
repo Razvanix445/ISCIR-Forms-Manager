@@ -27,6 +27,23 @@ enum FormType {
         FormType.pvConstatare => Icons.fact_check,
       };
 
+  /// Short label for badges.
+  String get shortName => switch (this) {
+        FormType.raportIscir => 'VTP',
+        FormType.service => 'Service',
+        FormType.pvConstatare => 'PV',
+      };
+
+  Color get color => switch (this) {
+        FormType.raportIscir => Colors.blue,
+        FormType.service => Colors.teal,
+        FormType.pvConstatare => Colors.deepOrange,
+      };
+
+  /// Whether the editing screen for this type exists yet. Types that are not
+  /// ready are shown disabled when creating a report.
+  bool get isImplemented => this == FormType.raportIscir;
+
   /// Unknown, empty or missing codes (old data) are VTP reports.
   static FormType fromCode(Object? code) {
     final text = code?.toString().trim();
@@ -35,6 +52,20 @@ enum FormType {
     }
     return FormType.raportIscir;
   }
+}
+
+/// Groups forms by type (enum order), newest number first inside each group.
+Map<FormType, List<ISCIRForm>> groupFormsByType(Iterable<ISCIRForm> forms) {
+  final result = <FormType, List<ISCIRForm>>{};
+  for (final type in FormType.values) {
+    final ofType = forms.where((f) => f.formType == type).toList()
+      ..sort((a, b) {
+        final byNumber = (int.tryParse(b.reportNumber) ?? 0).compareTo(int.tryParse(a.reportNumber) ?? 0);
+        return byNumber != 0 ? byNumber : b.createdAt.compareTo(a.createdAt);
+      });
+    if (ofType.isNotEmpty) result[type] = ofType;
+  }
+  return result;
 }
 
 class ISCIRForm {

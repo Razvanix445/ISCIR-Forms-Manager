@@ -128,6 +128,21 @@ class FormEditWrapper extends StatelessWidget {
 
             final client = clientSnapshot.data!;
 
+            if (!form.formType.isImplemented) {
+              return Scaffold(
+                appBar: AppBar(title: Text(form.formType.description)),
+                body: const Center(
+                  child: Padding(
+                    padding: EdgeInsets.all(24),
+                    child: Text(
+                      'Acest tip de raport nu este încă disponibil în această versiune.',
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                ),
+              );
+            }
+
             return RaportIscirFormScreen(
               form: form,
               client: client,

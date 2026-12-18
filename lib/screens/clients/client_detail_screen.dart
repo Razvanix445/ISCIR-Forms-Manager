@@ -464,7 +464,7 @@ class _ClientDetailScreenState extends State<ClientDetailScreen> with TickerProv
         const SizedBox(width: 16),
         const Expanded(
           child: Text(
-            'Formulare ISCIR',
+            'Rapoarte',
             style: TextStyle(
               fontSize: 20,
               fontWeight: FontWeight.bold,
@@ -490,7 +490,7 @@ class _ClientDetailScreenState extends State<ClientDetailScreen> with TickerProv
             ],
           ),
           child: ElevatedButton.icon(
-            onPressed: () => _createNewForm(client),
+            onPressed: () => _chooseFormType(client),
             style: ElevatedButton.styleFrom(
               backgroundColor: Colors.transparent,
               shadowColor: Colors.transparent,
@@ -648,30 +648,90 @@ class _ClientDetailScreenState extends State<ClientDetailScreen> with TickerProv
   }
 
   Widget _buildFormsList(List<ISCIRForm> forms) {
-    return ListView.separated(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      itemCount: forms.length,
-      separatorBuilder: (context, index) => const SizedBox(height: 12),
-      itemBuilder: (context, index) {
-        return TweenAnimationBuilder<double>(
-          duration: Duration(milliseconds: 300 + (index * 100)),
-          tween: Tween(begin: 0.0, end: 1.0),
-          builder: (context, value, child) {
-            return Transform.translate(
-              offset: Offset(30 * (1 - value), 0),
-              child: Opacity(
-                opacity: value,
-                child: ModernFormListTile(form: forms[index]),
-              ),
-            );
-          },
-        );
-      },
+    final groups = groupFormsByType(forms);
+    final children = <Widget>[];
+    var index = 0;
+    for (final entry in groups.entries) {
+      children.add(_buildGroupHeader(entry.key, entry.value.length));
+      for (final form in entry.value) {
+        final delay = 300 + (index++ * 100);
+        children.add(Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: TweenAnimationBuilder<double>(
+            duration: Duration(milliseconds: delay),
+            tween: Tween(begin: 0.0, end: 1.0),
+            builder: (context, value, child) {
+              return Transform.translate(
+                offset: Offset(30 * (1 - value), 0),
+                child: Opacity(
+                  opacity: value,
+                  child: ModernFormListTile(form: form),
+                ),
+              );
+            },
+          ),
+        ));
+      }
+    }
+    return Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: children);
+  }
+
+  Widget _buildGroupHeader(FormType type, int count) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 4, bottom: 10),
+      child: Row(
+        children: [
+          Icon(type.icon, size: 18, color: type.color),
+          const SizedBox(width: 8),
+          Text(
+            '${type.description} ($count)',
+            style: TextStyle(
+              fontSize: 14,
+              fontWeight: FontWeight.w700,
+              color: type.color,
+            ),
+          ),
+        ],
+      ),
     );
   }
 
-  Future<void> _createNewForm(Client client) async {
+  /// Asks which kind of report to create. Types whose form is not built yet
+  /// are listed but disabled.
+  Future<void> _chooseFormType(Client client) async {
+    final type = await showModalBottomSheet<FormType>(
+      context: context,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Padding(
+              padding: EdgeInsets.all(16),
+              child: Text(
+                'Ce raport creezi?',
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+              ),
+            ),
+            for (final t in FormType.values)
+              ListTile(
+                key: Key('create_${t.name}'),
+                enabled: t.isImplemented,
+                leading: Icon(t.icon, color: t.isImplemented ? t.color : Colors.grey),
+                title: Text(t.description),
+                subtitle: t.isImplemented ? null : const Text('În curând'),
+                onTap: t.isImplemented ? () => Navigator.pop(context, t) : null,
+              ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+    if (type != null && mounted) {
+      await _createNewForm(client, type);
+    }
+  }
+
+  Future<void> _createNewForm(Client client, FormType formType) async {
     try {
       showDialog(
         context: context,
@@ -714,7 +774,7 @@ class _ClientDetailScreenState extends State<ClientDetailScreen> with TickerProv
 
       final success = await context.read<FormProvider>().createForm(
         clientId: client.id!,
-        formType: FormType.raportIscir,
+        formType: formType,
         reportNumber: '',
         reportDate: DateTime.now(),
       );
@@ -841,7 +901,7 @@ class ModernFormListTile extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        form.formType.code,
+                        form.formType.description,
                         style: const TextStyle(
                           fontSize: 16,
                           fontWeight: FontWeight.bold,
@@ -850,7 +910,7 @@ class ModernFormListTile extends StatelessWidget {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        'Raport #${form.reportNumber}',
+                        'Nr. ${form.reportNumber}',
                         style: TextStyle(
                           fontSize: 14,
                           color: Colors.grey.shade600,
@@ -889,7 +949,7 @@ class ModernFormListTile extends StatelessWidget {
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Text(
-                        form.formType.code,
+                        form.formType.shortName,
                         style: TextStyle(
                           color: _getFormColor(),
                           fontSize: 10,
@@ -913,13 +973,9 @@ class ModernFormListTile extends StatelessWidget {
     );
   }
 
-  Color _getFormColor() {
-    return Colors.blue;
-  }
+  Color _getFormColor() => form.formType.color;
 
-  IconData _getFormIconData() {
-    return Icons.assignment;
-  }
+  IconData _getFormIconData() => form.formType.icon;
 
   void _onFormTap(BuildContext context) {
     context.push('/clients/${form.clientId}/forms/${form.id}/edit').then((result) {
