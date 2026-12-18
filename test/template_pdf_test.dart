@@ -74,7 +74,7 @@ void main() {
       expect(f.type, TemplateFieldType.text);
       expect(f.align, 'left');
       expect(f.multiline, isFalse);
-      expect(f.fontSize, 10.5);
+      expect(f.fontSize, 12.5);
     });
 
     test('field kinds and options are read', () {

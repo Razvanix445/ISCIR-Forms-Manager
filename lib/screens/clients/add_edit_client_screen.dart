@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 import '../../main.dart';
 import '../../providers/client_provider.dart';
 import '../../models/client.dart';
+import '../forms/widgets/modern_form_widgets.dart';
 
 class AddEditClientScreen extends StatefulWidget {
   final Client? client;
@@ -31,6 +32,10 @@ class _AddEditClientScreenState extends State<AddEditClientScreen> with TickerPr
   final _apparatusTypeController = TextEditingController();
   final _apparatusPowerController = TextEditingController();
   final _apparatusFuelController = TextEditingController();
+  final _apparatusEfficiencyController = TextEditingController();
+  final _apparatusPressureController = TextEditingController();
+  String _apparatusAir = '';
+  String _apparatusFeed = '';
 
   late AnimationController _animationController;
   late Animation<double> _fadeAnimation;
@@ -80,6 +85,8 @@ class _AddEditClientScreenState extends State<AddEditClientScreen> with TickerPr
     _apparatusTypeController.dispose();
     _apparatusPowerController.dispose();
     _apparatusFuelController.dispose();
+    _apparatusEfficiencyController.dispose();
+    _apparatusPressureController.dispose();
     super.dispose();
   }
 
@@ -101,6 +108,10 @@ class _AddEditClientScreenState extends State<AddEditClientScreen> with TickerPr
     _apparatusTypeController.text = client.apparatusType;
     _apparatusPowerController.text = client.apparatusPower;
     _apparatusFuelController.text = client.apparatusFuel;
+    _apparatusEfficiencyController.text = client.apparatusEfficiency;
+    _apparatusPressureController.text = client.apparatusPressure;
+    _apparatusAir = client.apparatusAir;
+    _apparatusFeed = client.apparatusFeed;
   }
 
   @override
@@ -250,73 +261,84 @@ class _AddEditClientScreenState extends State<AddEditClientScreen> with TickerPr
     );
   }
 
-  /// The client's apparatus, reused by every report. All fields optional.
+  /// The client's apparatus, reused by every report. Same inputs as the VTP
+  /// form; all optional.
   Widget _buildApparatusSection() {
     return _buildAnimatedSection(
       title: 'Date Aparat (opțional)',
       icon: Icons.precision_manufacturing,
       delay: 350,
       children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        ModernRow(children: [
+          ModernManufacturerField(controller: _apparatusManufacturerController),
+          ModernTextField(
+            controller: _apparatusSerialController,
+            label: 'Serie/An fabricație',
+            icon: Icons.tag,
+          ),
+        ]),
+        ModernRow(children: [
+          ModernTextField(controller: _apparatusTypeController, label: 'Tip', icon: Icons.category),
+          ModernTextField(
+            controller: _apparatusPowerController,
+            label: 'Putere (kW)',
+            icon: Icons.power,
+            keyboardType: TextInputType.number,
+          ),
+        ]),
+        ModernRow(children: [
+          ModernTextField(
+            controller: _apparatusModelController,
+            label: 'Model',
+            icon: Icons.precision_manufacturing,
+          ),
+          ModernTextField(
+            controller: _apparatusFuelController,
+            label: 'Tip combustibil',
+            icon: Icons.local_gas_station,
+          ),
+        ]),
+        ModernRow(children: [
+          ModernTextField(
+            controller: _apparatusEfficiencyController,
+            label: 'Randament (%)',
+            icon: Icons.percent,
+            keyboardType: TextInputType.number,
+          ),
+          ModernTextField(
+            controller: _apparatusPressureController,
+            label: 'Presiune nominală (bar)',
+            icon: Icons.speed,
+            keyboardType: TextInputType.number,
+          ),
+        ]),
+        ModernRow(children: [
+          _choice('Cu aer', const {'aspirat': 'Aspirat', 'insuflat': 'Insuflat'}, _apparatusAir,
+              (v) => setState(() => _apparatusAir = v)),
+          _choice('Cu alimentare', const {'manuala': 'Manuală', 'automata': 'Automată'}, _apparatusFeed,
+              (v) => setState(() => _apparatusFeed = v)),
+        ]),
+      ],
+    );
+  }
+
+  /// Pick one value (tap the chosen one again to clear it).
+  Widget _choice(String title, Map<String, String> options, String current, ValueChanged<String> onPick) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(title, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Colors.black87)),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
           children: [
-            Expanded(
-              child: _buildModernTextField(
-                controller: _apparatusManufacturerController,
-                label: 'Producător',
-                icon: Icons.factory_outlined,
+            for (final e in options.entries)
+              ChoiceChip(
+                key: Key('choice_${e.key}'),
+                label: Text(e.value),
+                selected: current == e.key,
+                onSelected: (_) => onPick(current == e.key ? '' : e.key),
               ),
-            ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: _buildModernTextField(
-                controller: _apparatusModelController,
-                label: 'Model',
-                icon: Icons.precision_manufacturing_outlined,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 16),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: _buildModernTextField(
-                controller: _apparatusSerialController,
-                label: 'Serie / An fabricație',
-                icon: Icons.tag,
-              ),
-            ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: _buildModernTextField(
-                controller: _apparatusTypeController,
-                label: 'Tip',
-                icon: Icons.category_outlined,
-              ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 16),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(
-              child: _buildModernTextField(
-                controller: _apparatusPowerController,
-                label: 'Putere (kW)',
-                icon: Icons.power_outlined,
-              ),
-            ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: _buildModernTextField(
-                controller: _apparatusFuelController,
-                label: 'Tip combustibil',
-                icon: Icons.local_gas_station_outlined,
-              ),
-            ),
           ],
         ),
       ],
@@ -611,6 +633,10 @@ class _AddEditClientScreenState extends State<AddEditClientScreen> with TickerPr
         apparatusType: _apparatusTypeController.text.trim(),
         apparatusPower: _apparatusPowerController.text.trim(),
         apparatusFuel: _apparatusFuelController.text.trim(),
+        apparatusEfficiency: _apparatusEfficiencyController.text.trim(),
+        apparatusPressure: _apparatusPressureController.text.trim(),
+        apparatusAir: _apparatusAir,
+        apparatusFeed: _apparatusFeed,
         createdAt: isEditing ? widget.client!.createdAt : now,
         updatedAt: now,
       );

@@ -5,6 +5,7 @@ import '../../models/form.dart';
 import '../../models/client.dart';
 import '../../services/pdf_generation_service.dart';
 import '../../pdf/pv_documents.dart';
+import '../../services/generated_documents_service.dart';
 import '../../pdf/service_documents.dart';
 import '../../pdf/vtp_documents.dart';
 
@@ -425,6 +426,16 @@ class _PdfExportScreenState extends State<PdfExportScreen> with TickerProviderSt
               formData: widget.formData,
               reportFileName: _generateSafeFileName(),
             );
+
+      // keep them on the device so they can be opened again from the client
+      final formId = widget.form.id;
+      if (formId != null) {
+        try {
+          await GeneratedDocumentsService.instance.save(formId, documents);
+        } catch (e) {
+          debugPrint('Could not keep the generated PDFs: $e');
+        }
+      }
 
       setState(() {
         _documents = documents;

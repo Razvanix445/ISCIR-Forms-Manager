@@ -8,6 +8,7 @@ import '../../models/client.dart';
 import '../../models/form.dart';
 import '../../services/firestore_service.dart';
 import '../../services/pdf_generation_service.dart';
+import 'generated_documents_section.dart';
 import '../pdf/pdf_export_screen.dart';
 import 'add_edit_client_screen.dart';
 
@@ -98,6 +99,11 @@ class _ClientDetailScreenState extends State<ClientDetailScreen> with TickerProv
                           _buildClientInfoCard(client),
                           const SizedBox(height: 20),
                           _buildFormsSection(client),
+                          const SizedBox(height: 20),
+                          Consumer<FormProvider>(
+                            builder: (context, formProvider, _) =>
+                                GeneratedDocumentsSection(forms: formProvider.forms),
+                          ),
                         ],
                       ),
                     );

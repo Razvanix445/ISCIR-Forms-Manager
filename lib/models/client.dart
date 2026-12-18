@@ -24,6 +24,12 @@ class Client {
   final String apparatusType;
   final String apparatusPower;
   final String apparatusFuel;
+  final String apparatusEfficiency;
+  final String apparatusPressure;
+
+  /// 'aspirat' / 'insuflat' and 'manuala' / 'automata' (empty = not set)
+  final String apparatusAir;
+  final String apparatusFeed;
 
   final DateTime createdAt;
   final DateTime updatedAt;
@@ -47,6 +53,10 @@ class Client {
     this.apparatusType = '',
     this.apparatusPower = '',
     this.apparatusFuel = '',
+    this.apparatusEfficiency = '',
+    this.apparatusPressure = '',
+    this.apparatusAir = '',
+    this.apparatusFeed = '',
     required this.createdAt,
     required this.updatedAt,
     this.needsSync = true,
@@ -66,6 +76,10 @@ class Client {
       'tip': apparatusType,
       'putere': apparatusPower,
       'tip_combustibil': apparatusFuel,
+      'randament': apparatusEfficiency,
+      'presiune_nominala': apparatusPressure,
+      'cu_aer': apparatusAir,
+      'cu_alimentare': apparatusFeed,
     };
     return {
       for (final e in all.entries)
@@ -91,6 +105,10 @@ class Client {
       'apparatus_type': apparatusType,
       'apparatus_power': apparatusPower,
       'apparatus_fuel': apparatusFuel,
+      'apparatus_efficiency': apparatusEfficiency,
+      'apparatus_pressure': apparatusPressure,
+      'apparatus_air': apparatusAir,
+      'apparatus_feed': apparatusFeed,
       'created_at': createdAt.toIso8601String(),
       'updated_at': updatedAt.toIso8601String(),
     };
@@ -117,6 +135,10 @@ class Client {
       apparatusType: (map['apparatus_type'] ?? '').toString(),
       apparatusPower: (map['apparatus_power'] ?? '').toString(),
       apparatusFuel: (map['apparatus_fuel'] ?? '').toString(),
+      apparatusEfficiency: (map['apparatus_efficiency'] ?? '').toString(),
+      apparatusPressure: (map['apparatus_pressure'] ?? '').toString(),
+      apparatusAir: (map['apparatus_air'] ?? '').toString(),
+      apparatusFeed: (map['apparatus_feed'] ?? '').toString(),
       createdAt: DateTime.parse(map['created_at']),
       updatedAt: DateTime.parse(map['updated_at']),
       needsSync: (map['needs_sync'] ?? 1) == 1,
@@ -141,6 +163,10 @@ class Client {
     String? apparatusType,
     String? apparatusPower,
     String? apparatusFuel,
+    String? apparatusEfficiency,
+    String? apparatusPressure,
+    String? apparatusAir,
+    String? apparatusFeed,
     DateTime? createdAt,
     DateTime? updatedAt,
     bool? needsSync,
@@ -163,6 +189,10 @@ class Client {
       apparatusType: apparatusType ?? this.apparatusType,
       apparatusPower: apparatusPower ?? this.apparatusPower,
       apparatusFuel: apparatusFuel ?? this.apparatusFuel,
+      apparatusEfficiency: apparatusEfficiency ?? this.apparatusEfficiency,
+      apparatusPressure: apparatusPressure ?? this.apparatusPressure,
+      apparatusAir: apparatusAir ?? this.apparatusAir,
+      apparatusFeed: apparatusFeed ?? this.apparatusFeed,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       needsSync: needsSync ?? this.needsSync,

@@ -52,7 +52,15 @@ class DatabaseService {
   /// Version 6 - added needs_sync column
   /// Version 7 - added clients.cif and clients.representative
   /// Version 8 - added the client's apparatus columns (apparatus_*)
-  static const int _dbVersion = 8;
+  /// Version 9 - apparatus efficiency, pressure, air and feed type
+  static const int _dbVersion = 9;
+
+  static const _apparatusColumnsV9 = [
+    'apparatus_efficiency',
+    'apparatus_pressure',
+    'apparatus_air',
+    'apparatus_feed',
+  ];
 
   static const _apparatusColumns = [
     'apparatus_manufacturer',
@@ -117,7 +125,11 @@ class DatabaseService {
         apparatus_serial TEXT DEFAULT '',
         apparatus_type TEXT DEFAULT '',
         apparatus_power TEXT DEFAULT '',
-        apparatus_fuel TEXT DEFAULT ''
+        apparatus_fuel TEXT DEFAULT '',
+        apparatus_efficiency TEXT DEFAULT '',
+        apparatus_pressure TEXT DEFAULT '',
+        apparatus_air TEXT DEFAULT '',
+        apparatus_feed TEXT DEFAULT ''
       )
     ''');
 
@@ -207,6 +219,13 @@ class DatabaseService {
     if (oldVersion < 8) {
       // Apparatus data per client: additive, old rows get empty strings.
       for (final column in _apparatusColumns) {
+        await db.execute("ALTER TABLE clients ADD COLUMN $column TEXT DEFAULT ''");
+      }
+    }
+
+    if (oldVersion < 9) {
+      // Same idea as v8: more optional apparatus values, empty for old rows.
+      for (final column in _apparatusColumnsV9) {
         await db.execute("ALTER TABLE clients ADD COLUMN $column TEXT DEFAULT ''");
       }
     }

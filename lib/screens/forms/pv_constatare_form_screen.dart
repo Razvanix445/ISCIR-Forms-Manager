@@ -12,7 +12,9 @@ import '../../pdf/service_documents.dart';
 import '../../providers/form_provider.dart';
 import '../../services/database_service.dart';
 import '../pdf/pdf_export_screen.dart';
+import '../../main.dart';
 import 'widgets/drawing_signature_widget.dart';
+import 'widgets/modern_form_widgets.dart';
 
 /// Edit screen of a "Proces verbal de constatare".
 class PvConstatareFormScreen extends StatefulWidget {
@@ -146,108 +148,179 @@ class _PvConstatareFormScreenState extends State<PvConstatareFormScreen> {
     ));
   }
 
-  Widget _field(String key, {String? label, int maxLines = 1, TextInputType? type}) => TextField(
-        key: Key('field_$key'),
-        controller: _c[key],
-        maxLines: maxLines,
+  static const _icons = {
+    'report_no': Icons.tag,
+    'data': Icons.calendar_today,
+    'nume': Icons.person,
+    'locatia': Icons.location_on,
+    'telefon': Icons.phone,
+    'marca': Icons.factory,
+    'model': Icons.precision_manufacturing,
+    'serie': Icons.tag,
+    'descriere': Icons.report_problem,
+    'cauze': Icons.search,
+    'recomandari': Icons.lightbulb,
+    'manopera_pret': Icons.payments,
+  };
+
+  Widget _field(String key, {String? label, int maxLines = 1, TextInputType? type, IconData? icon}) =>
+      ModernTextField(
+        fieldKey: 'field_$key',
+        controller: _c[key]!,
+        label: label ?? _labels[key] ?? key,
+        icon: icon ?? _icons[key] ?? Icons.edit,
         keyboardType: type,
-        decoration: InputDecoration(labelText: label ?? _labels[key] ?? key, border: const OutlineInputBorder()),
+        maxLines: maxLines,
       );
 
-  Widget _row(List<Widget> children) => Padding(
-        padding: const EdgeInsets.only(bottom: 14),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            for (var i = 0; i < children.length; i++) ...[
-              if (i > 0) const SizedBox(width: 12),
-              Expanded(flex: children.length == 2 && i == 0 ? 3 : 1, child: children[i]),
-            ],
-          ],
-        ),
-      );
-
-  Widget _heading(String text) => Padding(
-        padding: const EdgeInsets.only(top: 8, bottom: 12),
-        child: Text(text, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-      );
+  Widget _gap() => const SizedBox(height: 20);
 
   @override
   Widget build(BuildContext context) {
     const money = TextInputType.numberWithOptions(decimal: true);
     return Scaffold(
-      appBar: AppBar(
-        title: Text('Proces verbal de constatare - ${widget.client.name}'),
-        backgroundColor: Colors.deepOrange,
-        foregroundColor: Colors.white,
-      ),
-      body: _loading
-          ? const Center(child: CircularProgressIndicator())
-          : SingleChildScrollView(
-              padding: const EdgeInsets.all(20),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 900),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _row([_field('report_no', type: TextInputType.number), _field('data')]),
-                    _row([_field('nume')]),
-                    _row([_field('locatia'), _field('telefon')]),
-                    _row([_field('marca'), _field('model'), _field('serie')]),
-                    _row([_field('descriere', maxLines: 4)]),
-                    _row([_field('cauze', maxLines: 3)]),
-                    _row([_field('recomandari', maxLines: 3)]),
-                    _heading('Deviz (max. ${PvDocuments.devizRows} poziții)'),
-                    for (var i = 1; i <= PvDocuments.devizRows; i++)
-                      _row([
-                        _field('deviz_${i}_desc', label: 'Poziția $i'),
-                        _field('deviz_${i}_pret', label: 'Preț (lei)', type: money),
-                      ]),
-                    _row([_field('manopera_pret', type: money)]),
-                    Container(
-                      key: const Key('pv_total'),
-                      padding: const EdgeInsets.all(14),
-                      margin: const EdgeInsets.only(bottom: 20),
-                      decoration: BoxDecoration(
-                        color: Colors.deepOrange.withOpacity(0.08),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Text(
-                        'Total deviz: ${Anexa1.lei(PvDocuments.devizTotal(_collect()))}',
-                        style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
-                      ),
-                    ),
-                    const Text('Semnătura beneficiarului', style: TextStyle(fontWeight: FontWeight.w600)),
-                    const SizedBox(height: 8),
-                    DrawingSignatureField(
-                      label: '',
-                      signatureKey: 'semnatura_beneficiar',
-                      existingSignature: _signature,
-                      onSignatureChanged: (_, bytes) => _signature = bytes,
-                      height: 120,
-                    ),
-                    const SizedBox(height: 24),
-                    Row(
-                      children: [
-                        FilledButton.icon(
-                          key: const Key('save_pv'),
-                          onPressed: _saving ? null : _saveAndClose,
-                          icon: const Icon(Icons.save),
-                          label: const Text('Salvează'),
-                        ),
-                        const SizedBox(width: 12),
-                        OutlinedButton.icon(
-                          key: const Key('pdf_pv'),
-                          onPressed: _saving ? null : _generatePdf,
-                          icon: const Icon(Icons.picture_as_pdf),
-                          label: const Text('Generează PDF'),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
+      backgroundColor: const Color(0xFFF8FAFC),
+      body: GradientBackground(
+        child: Column(
+          children: [
+            ModernHeader(
+              title: 'Proces verbal de constatare',
+              subtitle: '${widget.client.name} - Nr. ${_c['report_no']?.text ?? ''}',
             ),
+            Expanded(
+              child: _loading
+                  ? const Center(child: CircularProgressIndicator())
+                  : SingleChildScrollView(
+                      padding: const EdgeInsets.fromLTRB(20, 20, 20, 120),
+                      child: Column(
+                        children: [
+                          ModernCard(
+                            title: 'Date proces verbal',
+                            icon: Icons.assignment,
+                            iconColor: Colors.deepOrange,
+                            child: ModernRow(children: [
+                              _field('report_no', type: TextInputType.number),
+                              _field('data'),
+                            ]),
+                          ),
+                          _gap(),
+                          ModernCard(
+                            title: 'Beneficiar',
+                            icon: Icons.person,
+                            iconColor: Colors.blue,
+                            child: Column(children: [
+                              ModernRow(children: [_field('nume')]),
+                              ModernRow(children: [_field('locatia'), _field('telefon')]),
+                            ]),
+                          ),
+                          _gap(),
+                          ModernCard(
+                            title: 'Aparat',
+                            icon: Icons.precision_manufacturing,
+                            iconColor: Colors.green,
+                            child: Column(children: [
+                              ModernRow(children: [_field('marca'), _field('model')]),
+                              ModernRow(children: [_field('serie')]),
+                            ]),
+                          ),
+                          _gap(),
+                          ModernCard(
+                            title: 'Constatare',
+                            icon: Icons.report_problem,
+                            iconColor: Colors.orange,
+                            child: Column(children: [
+                              ModernRow(children: [_field('descriere', maxLines: 4)]),
+                              ModernRow(children: [_field('cauze', maxLines: 3)]),
+                              ModernRow(children: [_field('recomandari', maxLines: 3)]),
+                            ]),
+                          ),
+                          _gap(),
+                          ModernCard(
+                            title: 'Deviz (max. ${PvDocuments.devizRows} poziții)',
+                            icon: Icons.request_quote,
+                            iconColor: Colors.purple,
+                            child: Column(children: [
+                              for (var i = 1; i <= PvDocuments.devizRows; i++)
+                                ModernRow(children: [
+                                  _field('deviz_${i}_desc', label: 'Poziția $i', icon: Icons.label),
+                                  _field('deviz_${i}_pret', label: 'Preț (lei)', type: money, icon: Icons.payments),
+                                ]),
+                              ModernRow(children: [_field('manopera_pret', type: money)]),
+                              Container(
+                                key: const Key('pv_total'),
+                                width: double.infinity,
+                                padding: const EdgeInsets.all(16),
+                                decoration: BoxDecoration(
+                                  color: Colors.deepOrange.withOpacity(0.08),
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                                child: Text(
+                                  'Total deviz: ${Anexa1.lei(PvDocuments.devizTotal(_collect()))}',
+                                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+                                ),
+                              ),
+                            ]),
+                          ),
+                          _gap(),
+                          ModernCard(
+                            title: 'Semnătura beneficiarului',
+                            icon: Icons.draw,
+                            iconColor: Colors.deepOrange,
+                            child: DrawingSignatureField(
+                              label: '',
+                              signatureKey: 'semnatura_beneficiar',
+                              existingSignature: _signature,
+                              onSignatureChanged: (_, bytes) => _signature = bytes,
+                              height: 120,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+            ),
+          ],
+        ),
+      ),
+      bottomNavigationBar: _loading ? null : _actionBar(),
     );
   }
+
+  Widget _actionBar() => SafeArea(
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.08), blurRadius: 16, offset: const Offset(0, -4))],
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: FilledButton.icon(
+                  key: const Key('save_pv'),
+                  onPressed: _saving ? null : _saveAndClose,
+                  icon: const Icon(Icons.save),
+                  label: const Text('Salvează'),
+                  style: FilledButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: OutlinedButton.icon(
+                  key: const Key('pdf_pv'),
+                  onPressed: _saving ? null : _generatePdf,
+                  icon: const Icon(Icons.picture_as_pdf),
+                  label: const Text('Generează PDF'),
+                  style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
 }

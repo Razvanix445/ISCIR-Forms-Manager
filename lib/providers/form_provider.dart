@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import '../models/form.dart';
 import '../services/sync_service.dart';
 import '../services/database_service.dart';
+import '../services/generated_documents_service.dart';
 
 class FormProvider with ChangeNotifier {
   List<ISCIRForm> _forms = [];
@@ -185,6 +186,7 @@ class FormProvider with ChangeNotifier {
       }
 
       await SyncService.instance.deleteForm(formIdInt);
+      await GeneratedDocumentsService.instance.deleteForForm(formId);
 
       _forms.removeWhere((f) => f.id == formId);
       notifyListeners();

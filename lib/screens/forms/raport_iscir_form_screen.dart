@@ -15,6 +15,7 @@ import '../../models/form.dart';
 import '../../providers/form_provider.dart';
 import '../../services/firestore_service.dart';
 import '../pdf/pdf_export_screen.dart';
+import 'widgets/modern_form_widgets.dart';
 
 class RaportIscirFormScreen extends StatefulWidget {
   final ISCIRForm form;
@@ -1097,18 +1098,15 @@ class _RaportIscirFormScreenState extends State<RaportIscirFormScreen> with Tick
           final savedValue = formData[key]?.toString() ?? '';
 
           if (key == 'producator') {
-            final dropdownOptions = [
-              'Ariston', 'Baxi', 'Beretta', 'Bosch', 'Buderus',
-              'Ferroli', 'Immergas', 'Junkers', 'Saunier Duval',
-              'Vaillant', 'Viessmann', 'Wolf'
-            ];
-
-            if (dropdownOptions.contains(savedValue)) {
-              _page1RadioSelections[key] = savedValue;
+            final parts = splitManufacturer(savedValue);
+            if (parts.selected == null) {
+              // nothing chosen
+            } else if (parts.selected == kOtherOption) {
+              _page1RadioSelections[key] = kOtherOption;
+              _page1Controllers[key]?.text = parts.custom;
+            } else {
+              _page1RadioSelections[key] = parts.selected!;
               _page1Controllers[key]?.clear();
-            } else if (savedValue.isNotEmpty) {
-              _page1RadioSelections[key] = 'Altul';
-              _page1Controllers[key]?.text = savedValue;
             }
           } else {
             _page1RadioSelections[key] = savedValue;

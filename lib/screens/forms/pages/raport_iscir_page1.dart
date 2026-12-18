@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../../../models/client.dart';
 import '../../../models/form.dart';
+import '../widgets/modern_form_widgets.dart';
 
 class RaportIscirPage1 extends StatefulWidget {
   final Client client;
@@ -276,12 +277,7 @@ class _RaportIscirPage1State extends State<RaportIscirPage1> with TickerProvider
                     key: 'producator',
                     label: 'Producător',
                     icon: Icons.factory,
-                    options: [
-                      'Ariston', 'Baxi', 'Beretta', 'Bosch', 'Buderus',
-                      'Chaffoteaux', 'Ferroli', 'Immergas', 'Junkers', 'Motan',
-                      'Protherm', 'Riello', 'Saunier Duval', 'Vaillant',
-                      'Viessmann', 'Westen', 'Altul',
-                    ],
+                    options: kBoilerManufacturers,
                     showOtherOption: true,
                   ),
               ),
