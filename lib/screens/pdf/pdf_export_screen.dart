@@ -4,6 +4,7 @@ import 'package:printing/printing.dart';
 import '../../models/form.dart';
 import '../../models/client.dart';
 import '../../services/pdf_generation_service.dart';
+import '../../pdf/service_documents.dart';
 import '../../pdf/vtp_documents.dart';
 
 class PdfExportScreen extends StatefulWidget {
@@ -384,7 +385,7 @@ class _PdfExportScreenState extends State<PdfExportScreen> with TickerProviderSt
   }
 
   String _getPdfDisplayName(String pdfType) {
-    return 'Raport ISCIR';
+    return widget.form.formType == FormType.service ? 'Contract de service' : 'Raport ISCIR';
   }
 
   Color _getPdfColor(String pdfType) {
@@ -401,12 +402,18 @@ class _PdfExportScreenState extends State<PdfExportScreen> with TickerProviderSt
     _animationController.forward();
 
     try {
-      final documents = await VtpDocuments.build(
-        form: widget.form,
-        client: widget.client,
-        formData: widget.formData,
-        reportFileName: _generateSafeFileName(),
-      );
+      final documents = widget.form.formType == FormType.service
+          ? await ServiceDocuments.build(
+              form: widget.form,
+              client: widget.client,
+              formData: widget.formData,
+            )
+          : await VtpDocuments.build(
+              form: widget.form,
+              client: widget.client,
+              formData: widget.formData,
+              reportFileName: _generateSafeFileName(),
+            );
 
       setState(() {
         _documents = documents;

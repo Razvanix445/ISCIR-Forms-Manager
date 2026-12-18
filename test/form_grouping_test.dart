@@ -57,9 +57,9 @@ void main() {
       expect(FormType.values.map((t) => t.color.value).toSet().length, FormType.values.length);
     });
 
-    test('only VTP can be created until the other forms exist', () {
+    test('PV is not available until it exists', () {
       expect(FormType.raportIscir.isImplemented, isTrue);
-      expect(FormType.service.isImplemented, isFalse);
+      expect(FormType.service.isImplemented, isTrue);
       expect(FormType.pvConstatare.isImplemented, isFalse);
     });
   });

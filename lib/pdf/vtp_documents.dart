@@ -6,16 +6,10 @@ import '../models/client.dart';
 import '../models/form.dart';
 import '../models/form_flags.dart';
 import '../services/pdf_generation_service.dart';
+import 'export_document.dart';
 import 'template_pdf.dart';
 
-/// One PDF shown/exported for a report.
-class ExportDocument {
-  final String label;
-  final String fileName;
-  final Uint8List bytes;
-
-  const ExportDocument({required this.label, required this.fileName, required this.bytes});
-}
+export 'export_document.dart';
 
 /// The documents produced from a VTP report: the report itself and, when the
 /// operation is "Admiterea funcționării", the apparatus booklet (livret) and

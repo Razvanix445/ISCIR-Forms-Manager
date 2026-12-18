@@ -42,7 +42,7 @@ enum FormType {
 
   /// Whether the editing screen for this type exists yet. Types that are not
   /// ready are shown disabled when creating a report.
-  bool get isImplemented => this == FormType.raportIscir;
+  bool get isImplemented => this != FormType.pvConstatare;
 
   /// Unknown, empty or missing codes (old data) are VTP reports.
   static FormType fromCode(Object? code) {
