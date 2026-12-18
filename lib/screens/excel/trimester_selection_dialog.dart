@@ -1,5 +1,12 @@
 import 'package:flutter/material.dart';
 
+/// Years offered when generating the Excel register, newest first:
+/// [yearsBack] years before and [yearsAhead] years after [currentYear]
+/// (the current year is always included).
+List<int> reportYearOptions(int currentYear, {int yearsBack = 4, int yearsAhead = 4}) {
+  return [for (var y = currentYear + yearsAhead; y >= currentYear - yearsBack; y--) y];
+}
+
 class TrimesterSelectionDialog extends StatefulWidget {
   const TrimesterSelectionDialog({super.key});
 
@@ -29,10 +36,7 @@ class _TrimesterSelectionDialogState extends State<TrimesterSelectionDialog> {
     }
   }
 
-  List<int> _getAvailableYears() {
-    final currentYear = DateTime.now().year;
-    return List.generate(5, (index) => currentYear - index);
-  }
+  List<int> _getAvailableYears() => reportYearOptions(DateTime.now().year);
 
   @override
   Widget build(BuildContext context) {
