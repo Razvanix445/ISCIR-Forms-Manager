@@ -188,7 +188,25 @@ class _ClientDetailScreenState extends State<ClientDetailScreen> with TickerProv
     );
   }
 
+  /// The card shows only the phone and address until it is expanded.
+  bool _showDetails = false;
+
+  Widget _summaryLine(IconData icon, String text) => Padding(
+        padding: const EdgeInsets.only(top: 6),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(icon, size: 20, color: Theme.of(context).colorScheme.primary),
+            const SizedBox(width: 8),
+            Expanded(child: Text(text, style: const TextStyle(fontSize: 16, color: Colors.black87))),
+          ],
+        ),
+      );
+
   Widget _buildClientInfoCard(Client client) {
+    final address = [client.address, client.fullStreet, if (client.county.trim().isNotEmpty) 'jud. ${client.county.trim()}']
+        .where((p) => p.trim().isNotEmpty)
+        .join(', ');
     return TweenAnimationBuilder<double>(
       duration: const Duration(milliseconds: 600),
       tween: Tween(begin: 0.0, end: 1.0),
@@ -267,15 +285,28 @@ class _ClientDetailScreenState extends State<ClientDetailScreen> with TickerProv
                                 color: Colors.black87,
                               ),
                             ),
+                            _summaryLine(Icons.phone, client.phone.trim().isEmpty ? 'Fără număr de telefon' : client.phone),
+                            _summaryLine(Icons.location_on, address.isEmpty ? 'Fără adresă' : address),
                           ],
                         ),
                       ),
                     ],
                   ),
 
-                  const SizedBox(height: 24),
+                  const SizedBox(height: 16),
 
-                  Row(
+                  Center(
+                    child: OutlinedButton.icon(
+                      key: const Key('toggle_client_details'),
+                      onPressed: () => setState(() => _showDetails = !_showDetails),
+                      icon: Icon(_showDetails ? Icons.expand_less : Icons.expand_more),
+                      label: Text(_showDetails ? 'Ascunde detaliile' : 'Arată detaliile clientului'),
+                    ),
+                  ),
+
+                  if (_showDetails) const SizedBox(height: 24),
+
+                  if (_showDetails) Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Expanded(
