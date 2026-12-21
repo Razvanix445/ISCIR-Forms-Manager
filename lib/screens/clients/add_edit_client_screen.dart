@@ -8,7 +8,11 @@ import '../forms/widgets/modern_form_widgets.dart';
 class AddEditClientScreen extends StatefulWidget {
   final Client? client;
 
-  const AddEditClientScreen({super.key, this.client});
+  /// Shows only the installation and apparatus sections of an existing client.
+  final bool apparatusOnly;
+
+  const AddEditClientScreen({super.key, this.client, this.apparatusOnly = false})
+      : assert(!apparatusOnly || client != null);
 
   @override
   State<AddEditClientScreen> createState() => _AddEditClientScreenState();
@@ -131,6 +135,10 @@ class _AddEditClientScreenState extends State<AddEditClientScreen> with TickerPr
     _apparatusPressureController.text = client.apparatusPressure;
     _apparatusAir = client.apparatusAir;
     _apparatusFeed = client.apparatusFeed;
+    // usually the client owns the apparatus
+    if (widget.apparatusOnly && client.holder.trim().isEmpty) {
+      _holderController.text = client.name;
+    }
   }
 
   @override
@@ -141,10 +149,12 @@ class _AddEditClientScreenState extends State<AddEditClientScreen> with TickerPr
         child: Column(
           children: [
             ModernHeader(
-              title: isEditing ? 'Editează Client' : 'Adaugă Client Nou',
-              subtitle: isEditing
-                  ? 'Modifică datele clientului'
-                  : 'Creează un nou profil al clientului',
+              title: widget.apparatusOnly
+                  ? 'Aparat'
+                  : (isEditing ? 'Editează Client' : 'Adaugă Client Nou'),
+              subtitle: widget.apparatusOnly
+                  ? widget.client!.name
+                  : (isEditing ? 'Modifică datele clientului' : 'Creează un nou profil al clientului'),
             ),
 
             Expanded(
@@ -160,15 +170,17 @@ class _AddEditClientScreenState extends State<AddEditClientScreen> with TickerPr
                         padding: const EdgeInsets.symmetric(horizontal: 20),
                         child: Column(
                           children: [
-                            _buildPersonalInfoSection(),
-                            const SizedBox(height: 20),
-                            _buildAddressSection(),
-                            const SizedBox(height: 20),
-                            _buildCompanySection(),
-                            const SizedBox(height: 20),
-                            _buildInstallationSection(),
-                            const SizedBox(height: 20),
-                            _buildApparatusSection(),
+                            if (!widget.apparatusOnly) ...[
+                              _buildPersonalInfoSection(),
+                              const SizedBox(height: 20),
+                              _buildAddressSection(),
+                              const SizedBox(height: 20),
+                              _buildCompanySection(),
+                            ] else ...[
+                              _buildInstallationSection(),
+                              const SizedBox(height: 20),
+                              _buildApparatusSection(),
+                            ],
                             const SizedBox(height: 30),
                             _buildSaveButton(),
                             const SizedBox(height: 20),
@@ -591,7 +603,9 @@ class _AddEditClientScreenState extends State<AddEditClientScreen> with TickerPr
               child: _isLoading
                   ? const CircularProgressIndicator(color: Colors.white)
                   : Text(
-                isEditing ? 'Modifică Client' : 'Creează Client',
+                widget.apparatusOnly
+                    ? 'Salvează Aparatul'
+                    : (isEditing ? 'Modifică Client' : 'Creează Client'),
                 style: const TextStyle(
                   color: Colors.white,
                   fontSize: 18,

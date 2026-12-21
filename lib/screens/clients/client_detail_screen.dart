@@ -97,6 +97,8 @@ class _ClientDetailScreenState extends State<ClientDetailScreen> with TickerProv
                         children: [
                           _buildClientInfoCard(client),
                           const SizedBox(height: 20),
+                          _buildApparatusCard(client),
+                          const SizedBox(height: 20),
                           _buildFormsSection(client),
                           const SizedBox(height: 20),
                           Consumer<FormProvider>(
@@ -337,33 +339,6 @@ class _ClientDetailScreenState extends State<ClientDetailScreen> with TickerProv
                             ],
                           ),
                         ),
-                      Expanded(
-                        child:
-                          /// Installation Information Section
-                          _buildInfoSection(
-                          'Informații Instalație',
-                            Icons.build,
-                            [
-                              _buildInfoItem(Icons.place, 'Loc Amplasare Aparat', client.installationLocation),
-                              _buildInfoItem(Icons.business, 'Deținător', client.holder),
-                              _buildInfoItem(Icons.factory, 'Aparat',
-                                  [client.apparatusManufacturer, client.apparatusModel]
-                                      .where((s) => s.trim().isNotEmpty)
-                                      .join(' ')),
-                              _buildInfoItem(Icons.tag, 'Serie / An fabricație', client.apparatusSerial),
-                              for (final (icon, label, value) in [
-                                (Icons.category, 'Tip', client.apparatusType),
-                                (Icons.power, 'Putere (kW)', client.apparatusPower),
-                                (Icons.local_gas_station, 'Tip combustibil', client.apparatusFuel),
-                                (Icons.percent, 'Randament (%)', client.apparatusEfficiency),
-                                (Icons.speed, 'Presiune nominală (bar)', client.apparatusPressure),
-                                (Icons.air, 'Cu aer', client.apparatusAir),
-                                (Icons.settings, 'Cu alimentare', client.apparatusFeed),
-                              ])
-                                if (value.trim().isNotEmpty) _buildInfoItem(icon, label, value),
-                            ],
-                        ),
-                      )
                     ],
                   )
                 ],
@@ -372,6 +347,75 @@ class _ClientDetailScreenState extends State<ClientDetailScreen> with TickerProv
           ),
         );
       },
+    );
+  }
+
+  /// Where the apparatus is installed and what it is; edited separately
+  /// from the client's own data.
+  Widget _buildApparatusCard(Client client) {
+    final items = <(IconData, String, String)>[
+      (Icons.factory, 'Aparat',
+          [client.apparatusManufacturer, client.apparatusModel].where((s) => s.trim().isNotEmpty).join(' ')),
+      (Icons.tag, 'Serie / An fabricație', client.apparatusSerial),
+      (Icons.place, 'Loc Amplasare Aparat', client.installationLocation),
+      (Icons.business, 'Deținător', client.holder),
+      (Icons.category, 'Tip', client.apparatusType),
+      (Icons.power, 'Putere (kW)', client.apparatusPower),
+      (Icons.local_gas_station, 'Tip combustibil', client.apparatusFuel),
+      (Icons.percent, 'Randament (%)', client.apparatusEfficiency),
+      (Icons.speed, 'Presiune nominală (bar)', client.apparatusPressure),
+      (Icons.air, 'Cu aer', const {'aspirat': 'Aspirat', 'insuflat': 'Insuflat'}[client.apparatusAir] ?? client.apparatusAir),
+      (Icons.settings, 'Cu alimentare', const {'manuala': 'Manuală', 'automata': 'Automată'}[client.apparatusFeed] ?? client.apparatusFeed),
+    ].where((item) => item.$3.trim().isNotEmpty).toList();
+
+    return Container(
+      padding: const EdgeInsets.all(24),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: [
+          BoxShadow(
+            color: Theme.of(context).colorScheme.primary.withOpacity(0.1),
+            blurRadius: 20,
+            offset: const Offset(0, 8),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.precision_manufacturing, color: Theme.of(context).colorScheme.primary),
+              const SizedBox(width: 12),
+              const Expanded(
+                child: Text('Aparat', style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+              ),
+              FilledButton.icon(
+                key: const Key('edit_apparatus'),
+                onPressed: () => _editClient(client, apparatusOnly: true),
+                icon: Icon(items.isEmpty ? Icons.add : Icons.edit),
+                label: Text(items.isEmpty ? 'Adaugă aparat' : 'Editează aparat'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          if (items.isEmpty)
+            const Text('Niciun aparat adăugat încă.', style: TextStyle(fontSize: 16, color: Colors.black54))
+          else
+            LayoutBuilder(
+              builder: (context, box) {
+                final columns = box.maxWidth > 700 ? 3 : 2;
+                return Wrap(
+                  children: [
+                    for (final (icon, label, value) in items)
+                      SizedBox(width: box.maxWidth / columns, child: _buildInfoItem(icon, label, value)),
+                  ],
+                );
+              },
+            ),
+        ],
+      ),
     );
   }
 
@@ -828,10 +872,10 @@ class _ClientDetailScreenState extends State<ClientDetailScreen> with TickerProv
     }
   }
 
-  void _editClient(Client client) async {
+  void _editClient(Client client, {bool apparatusOnly = false}) async {
     final result = await Navigator.of(context).push<bool>(
       PageRouteBuilder(
-        pageBuilder: (context, animation, secondaryAnimation) => AddEditClientScreen(client: client),
+        pageBuilder: (context, animation, secondaryAnimation) => AddEditClientScreen(client: client, apparatusOnly: apparatusOnly),
         transitionsBuilder: (context, animation, secondaryAnimation, child) {
           return SlideTransition(
             position: animation.drive(
