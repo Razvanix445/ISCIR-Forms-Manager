@@ -1,137 +1,115 @@
 import 'package:flutter/foundation.dart';
 import '../models/client.dart';
+import '../models/client_search.dart';
 import '../services/sync_service.dart';
 
 class ClientProvider with ChangeNotifier {
-  List<Client> _recentClients = [];
-  List<Client> _searchResults = [];
+  static const pageSize = 15;
+
+  /// Every client of the user, the most recently changed first.
+  List<Client> _clients = [];
+  String _query = '';
+  int _page = 0;
   bool _isLoading = false;
-  bool _isSearching = false;
   String? _error;
 
-  List<Client> get recentClients => _recentClients;
-  List<Client> get searchResults => _searchResults;
+  String get query => _query;
   bool get isLoading => _isLoading;
-  bool get isSearching => _isSearching;
   String? get error => _error;
 
-  /// Load all clients from database
+  /// Clients matching the search (all of them without one).
+  List<Client> get matches =>
+      _query.isEmpty ? _clients : _clients.where((c) => clientMatches(c, _query)).toList();
+
+  int get pageCount => matches.isEmpty ? 1 : (matches.length + pageSize - 1) ~/ pageSize;
+
+  /// Zero based, always inside the existing pages.
+  int get page => _page.clamp(0, pageCount - 1);
+
+  List<Client> get pageClients => matches.skip(page * pageSize).take(pageSize).toList();
+
   Future<void> loadClients() async {
-    _isLoading = true;
+    // The list stays on screen while it is refreshed.
+    _isLoading = _clients.isEmpty;
     _error = null;
     notifyListeners();
 
     try {
-      // Load only recent 10 clients
-      _recentClients = await SyncService.instance.getRecentClients();
-      _searchResults = []; // Clear search results
+      _clients = await SyncService.instance.loadClients();
     } catch (e) {
-      _error = e.toString();
+      _error = 'Clienții nu au putut fi încărcați: $e';
     } finally {
       _isLoading = false;
       notifyListeners();
     }
   }
 
-  // Future<void> loadRecentClients() async {
-  //   _isLoading = true;
-  //   notifyListeners();
-  //
-  //   try {
-  //     _recentClients = await SyncService.instance.getRecentClients(10);
-  //     print('✅ Loaded ${_recentClients.length} recent clients');
-  //   } catch (e) {
-  //     print('❌ Error loading recent clients: $e');
-  //   } finally {
-  //     _isLoading = false;
-  //     notifyListeners();
-  //   }
-  // }
-
-  Future<void> searchClients(String query) async {
-    if (query.isEmpty) {
-      _searchResults = [];
-      notifyListeners();
-      return;
-    }
-
-    _isLoading = true;
-    _error = null;
+  /// A new search starts at the first page.
+  void search(String query) {
+    if (query.trim() == _query) return;
+    _query = query.trim();
+    _page = 0;
     notifyListeners();
-
-    try {
-      _searchResults = await SyncService.instance.searchClients(query);
-    } catch (e) {
-      _error = e.toString();
-      _searchResults = [];
-    } finally {
-      _isLoading = false;
-      notifyListeners();
-    }
   }
 
-  /// Add a new client
+  /// Forgets the list, the search and the page (another account may log in).
+  void reset() {
+    _clients = [];
+    _query = '';
+    _page = 0;
+    _error = null;
+  }
+
+  void goToPage(int page) {
+    _page = page.clamp(0, pageCount - 1);
+    notifyListeners();
+  }
+
   Future<bool> addClient(Client client) async {
-    print('DEBUG: addClient called');
     try {
-      final docId = await SyncService.instance.createClient(client);
-      print('DEBUG: Created client with ID: $docId');
-      final newClient = client.copyWith(id: docId);
-      _recentClients.add(newClient);
-      _recentClients.sort((a, b) => a.name.compareTo(b.name));
-      notifyListeners();
-      print('DEBUG: Client added to list. Total clients: ${_recentClients.length}');
+      await SyncService.instance.createClient(client);
+      _page = 0; // the new client is the newest one
+      await loadClients();
       return true;
     } catch (e) {
-      print('DEBUG: Error adding client: $e');
-      _error = 'Failed to add client: $e';
+      _error = 'Clientul nu a putut fi adăugat: $e';
       notifyListeners();
       return false;
     }
   }
 
-  /// Update existing client
   Future<bool> updateClient(Client client) async {
     try {
       await SyncService.instance.updateClient(client);
-      final index = _recentClients.indexWhere((c) => c.id == client.id);
-      if (index != -1) {
-        _recentClients[index] = client;
-        _recentClients.sort((a, b) => a.name.compareTo(b.name));
-        notifyListeners();
-      }
+      await loadClients();
       return true;
     } catch (e) {
-      _error = 'Failed to update client: $e';
+      _error = 'Clientul nu a putut fi modificat: $e';
       notifyListeners();
       return false;
     }
   }
 
-  /// Delete client
   Future<bool> deleteClient(String id) async {
     try {
       await SyncService.instance.deleteClient(id);
-      _recentClients.removeWhere((client) => client.id == id);
+      _clients = _clients.where((c) => c.id != id).toList();
       notifyListeners();
       return true;
     } catch (e) {
-      _error = 'Failed to delete client: $e';
+      _error = 'Clientul nu a putut fi șters: $e';
       notifyListeners();
       return false;
     }
   }
 
-  /// Get specific client by ID
   Client? getClientById(String id) {
-    try {
-      return _recentClients.firstWhere((client) => client.id == id);
-    } catch (e) {
-      return null;
+    for (final client in _clients) {
+      if (client.id == id) return client;
     }
+    return null;
   }
 
-  /// Clear any error messages
   void clearError() {
     _error = null;
     notifyListeners();

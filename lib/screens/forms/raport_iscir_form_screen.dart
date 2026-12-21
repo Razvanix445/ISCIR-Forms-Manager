@@ -13,7 +13,6 @@ import '../../main.dart';
 import '../../models/client.dart';
 import '../../models/form.dart';
 import '../../providers/form_provider.dart';
-import '../../services/firestore_service.dart';
 import '../pdf/pdf_export_screen.dart';
 import 'widgets/modern_form_widgets.dart';
 
@@ -520,16 +519,16 @@ class _RaportIscirFormScreenState extends State<RaportIscirFormScreen> with Tick
   bool _validateFormForPdf() {
     final missingFields = <String>[];
 
-    if (widget.client.name.isEmpty) missingFields.add('Client Name');
-    if (widget.client.address.isEmpty) missingFields.add('Client Address');
+    if (widget.client.name.isEmpty) missingFields.add('numele clientului');
+    if (widget.client.address.isEmpty) missingFields.add('localitatea clientului');
     if (!widget.form.formData.containsKey('report_no')) {
-      missingFields.add('Report Number');
+      missingFields.add('numărul raportului');
     }
 
     if (missingFields.isNotEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Missing required fields: ${missingFields.join(', ')}'),
+          content: Text('Lipsesc date obligatorii: ${missingFields.join(', ')}'),
           backgroundColor: Colors.orange,
           behavior: SnackBarBehavior.floating,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
@@ -564,61 +563,17 @@ class _RaportIscirFormScreenState extends State<RaportIscirFormScreen> with Tick
 
     _saveCurrentPageData();
 
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (context) => Center(
-        child: Container(
-          padding: const EdgeInsets.all(24),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(20),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.green.withOpacity(0.1),
-                blurRadius: 20,
-                offset: const Offset(0, 10),
-              ),
-            ],
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              CircularProgressIndicator(
-                valueColor: AlwaysStoppedAnimation<Color>(Colors.green),
-              ),
-              const SizedBox(height: 16),
-              const Text(
-                'Se generează Raport ISCIR...',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            ],
-          ),
+    // Nothing slow happens here, so the preview opens right away.
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (context) => PdfExportScreen(
+          form: widget.form,
+          client: widget.client,
+          formData: _gatherCompleteFormData(),
+          selectedPdfType: 'raport_iscir',
         ),
       ),
     );
-
-    Future.delayed(const Duration(milliseconds: 500), () {
-      if (mounted) {
-        Navigator.pop(context);
-
-        final Map<String, dynamic> completeFormData = _gatherCompleteFormData();
-
-        Navigator.of(context).push(
-          MaterialPageRoute(
-            builder: (context) => PdfExportScreen(
-              form: widget.form,
-              client: widget.client,
-              formData: completeFormData,
-              selectedPdfType: 'raport_iscir',
-            ),
-          ),
-        );
-      }
-    });
   }
 
   Map<String, dynamic> _gatherCompleteFormData() {
@@ -780,7 +735,7 @@ class _RaportIscirFormScreenState extends State<RaportIscirFormScreen> with Tick
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
-              content: Text('Failed to save form data'),
+              content: Text('Datele nu au putut fi salvate'),
               backgroundColor: Colors.red,
             ),
           );
@@ -794,7 +749,7 @@ class _RaportIscirFormScreenState extends State<RaportIscirFormScreen> with Tick
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Error saving: $e'),
+            content: Text('Eroare la salvare: $e'),
             backgroundColor: Colors.red,
           ),
         );
@@ -822,7 +777,7 @@ class _RaportIscirFormScreenState extends State<RaportIscirFormScreen> with Tick
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
-              content: Text('Failed to save form data'),
+              content: Text('Datele nu au putut fi salvate'),
               backgroundColor: Colors.red,
             ),
           );
@@ -836,7 +791,7 @@ class _RaportIscirFormScreenState extends State<RaportIscirFormScreen> with Tick
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Error saving: $e'),
+            content: Text('Eroare la salvare: $e'),
             backgroundColor: Colors.red,
           ),
         );
@@ -878,7 +833,7 @@ class _RaportIscirFormScreenState extends State<RaportIscirFormScreen> with Tick
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
-              content: Text('Failed to save form data'),
+              content: Text('Datele nu au putut fi salvate'),
               backgroundColor: Colors.red,
             ),
           );
@@ -892,7 +847,7 @@ class _RaportIscirFormScreenState extends State<RaportIscirFormScreen> with Tick
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Error saving: $e'),
+            content: Text('Eroare la salvare: $e'),
             backgroundColor: Colors.red,
           ),
         );
@@ -930,7 +885,7 @@ class _RaportIscirFormScreenState extends State<RaportIscirFormScreen> with Tick
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
-              content: Text('Failed to save form data'),
+              content: Text('Datele nu au putut fi salvate'),
               backgroundColor: Colors.red,
             ),
           );
@@ -944,7 +899,7 @@ class _RaportIscirFormScreenState extends State<RaportIscirFormScreen> with Tick
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Error saving: $e'),
+            content: Text('Eroare la salvare: $e'),
             backgroundColor: Colors.red,
           ),
         );
@@ -985,7 +940,7 @@ class _RaportIscirFormScreenState extends State<RaportIscirFormScreen> with Tick
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
-              content: Text('Failed to save form data'),
+              content: Text('Datele nu au putut fi salvate'),
               backgroundColor: Colors.red,
             ),
           );
@@ -999,7 +954,7 @@ class _RaportIscirFormScreenState extends State<RaportIscirFormScreen> with Tick
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Error saving: $e'),
+            content: Text('Eroare la salvare: $e'),
             backgroundColor: Colors.red,
           ),
         );
@@ -1321,7 +1276,7 @@ class _RaportIscirFormScreenState extends State<RaportIscirFormScreen> with Tick
           widget.form.formData.containsKey('today_date')) {
         print('Auto fields already exist');
       } else {
-        final reportNumber = await _generateNextReportNumber();
+        final reportNumber = widget.form.reportNumber; // assigned at creation
 
         final now = DateTime.now();
         final todayDate = '${now.day.toString().padLeft(2, '0')}.${now.month.toString().padLeft(2, '0')}.${now.year}';
@@ -1384,18 +1339,4 @@ class _RaportIscirFormScreenState extends State<RaportIscirFormScreen> with Tick
     }
   }
 
-  Future<String> _generateNextReportNumber() async {
-    try {
-      final totalFormsCount = await FirestoreService.instance
-          .getTotalFormsCount();
-
-      final nextNumber = totalFormsCount + 1;
-
-      return '$nextNumber';
-    } catch (e) {
-      print('Error generating report number: $e');
-      final now = DateTime.now();
-      return now.millisecondsSinceEpoch.toString().substring(8, 11);
-    }
-  }
 }

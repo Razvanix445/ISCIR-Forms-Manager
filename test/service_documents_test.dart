@@ -44,7 +44,7 @@ void main() {
       expect(v['data'], '05.03.2026');
       expect(v['beneficiar_nume'], 'Ion Popescu');
       expect(v['beneficiar_localitate'], 'Baia Mare');
-      expect(v['strada'], 'Str. Test 1');
+      expect(v['strada'], 'Test 1');
       expect(v['cif'], 'RO123');
       expect(v['reprezentant'], 'Vasile Rep');
       expect(v['buletin_seria'], '');

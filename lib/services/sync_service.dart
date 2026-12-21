@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'database_service.dart';
 import 'firestore_service.dart';
+import 'generated_documents_service.dart';
 import '../models/client.dart';
 import '../models/form.dart';
 
@@ -11,6 +12,8 @@ class UploadResult {
   int failClients = 0;
   int successForms = 0;
   int failForms = 0;
+  int successDeletions = 0;
+  int failDeletions = 0;
 
   /// Human readable description of every item that failed (name + reason).
   final List<String> errors = [];
@@ -18,12 +21,14 @@ class UploadResult {
   /// Clients/forms still marked as not synced AFTER the upload finished.
   int remainingClients = 0;
   int remainingForms = 0;
+  int remainingDeletions = 0;
 
-  bool get hasFailures => failClients > 0 || failForms > 0;
+  bool get hasFailures => failClients > 0 || failForms > 0 || failDeletions > 0;
 
   /// True only when nothing failed and nothing is left to upload, i.e. it is
   /// safe to install an app update.
-  bool get fullySynced => !hasFailures && remainingClients == 0 && remainingForms == 0;
+  bool get fullySynced =>
+      !hasFailures && remainingClients == 0 && remainingForms == 0 && remainingDeletions == 0;
 }
 
 class SyncService {
@@ -59,7 +64,7 @@ class SyncService {
     return true;
   }
 
-  /// Delete client locally (no cloud delete)
+  /// Delete client locally; the next upload marks it deleted in the cloud
   Future<bool> deleteClient(String clientId) async {
     final localId = int.tryParse(clientId);
     if (localId == null) return false;
@@ -68,14 +73,9 @@ class SyncService {
     return true;
   }
 
-  /// Load clients from local database
+  /// Load clients from local database, newest changes first
   Future<List<Client>> loadClients() async {
-    return await DatabaseService.instance.getAllClients();
-  }
-
-  /// Get recent clients from local database
-  Future<List<Client>> getRecentClients({int limit = 15}) async {
-    return await DatabaseService.instance.getRecentClients(limit: limit);
+    return await DatabaseService.instance.getClientsByUpdate();
   }
 
   /// Search clients in local database only
@@ -103,7 +103,7 @@ class SyncService {
     return true;
   }
 
-  /// Delete form locally (no cloud delete)
+  /// Delete form locally; the next upload marks it deleted in the cloud
   Future<bool> deleteForm(int formId) async {
     await DatabaseService.instance.deleteForm(formId);
     return true;
@@ -129,7 +129,7 @@ class SyncService {
   Future<Map<String, dynamic>> getUnsyncedSummary() async {
     final userId = DatabaseService.instance.currentUserId;
     if (userId == null) {
-      return {'clients': <Map<String, dynamic>>[], 'totalClients': 0, 'totalForms': 0};
+      return {'clients': <Map<String, dynamic>>[], 'totalClients': 0, 'totalForms': 0, 'totalDeletions': 0};
     }
 
     final db = await DatabaseService.instance.database;
@@ -198,18 +198,19 @@ class SyncService {
       'clients': unsyncedClientsWithForms,
       'totalClients': unsyncedClientsWithForms.length,
       'totalForms': totalForms,
+      'totalDeletions': (await DatabaseService.instance.getPendingDeletions()).length,
     };
   }
 
   /// Manually upload all unsynced data to cloud
   Future<UploadResult> manualUploadToCloud() async {
     if (!await isOnline()) {
-      throw Exception('No internet connection');
+      throw Exception('Nu există conexiune la internet.');
     }
 
     final userId = DatabaseService.instance.currentUserId;
     if (userId == null) {
-      throw Exception('User not authenticated');
+      throw Exception('Nu ești autentificat.');
     }
 
     final result = UploadResult();
@@ -263,9 +264,11 @@ class SyncService {
           // ========================================
           print('📤 Creating new client: ${client.name}');
 
-          clientFirestoreId = await FirestoreService.instance.createClient(client);
+          clientFirestoreId = FirestoreService.instance.newClientId();
+          await DatabaseService.instance.reserveFirestoreId('clients', localClientId, clientFirestoreId);
+          await FirestoreService.instance.updateClient(client.copyWith(id: clientFirestoreId));
 
-          // Update local record with firestore_id and mark as synced
+          // Mark as synced
           await DatabaseService.instance.updateClientFirestoreId(localClientId, clientFirestoreId);
 
           print('✅ Client created with Firestore ID: $clientFirestoreId');
@@ -347,6 +350,20 @@ class SyncService {
       }
     }
 
+    // ============================================
+    // STEP 3: Mark what was deleted here as deleted in the cloud
+    // ============================================
+    for (final deletion in await DatabaseService.instance.getPendingDeletions()) {
+      try {
+        await FirestoreService.instance.markDeleted(deletion.kind, deletion.firestoreId);
+        await DatabaseService.instance.markDeletionSynced(deletion.kind, deletion.firestoreId);
+        result.successDeletions++;
+      } catch (e) {
+        result.failDeletions++;
+        result.errors.add('Ștergere: ${_shortError(e)}');
+      }
+    }
+
     print('📊 Upload complete: ${result.successClients} clients, ${result.successForms} forms uploaded');
 
     // Re-check what is still not synced so the UI can say whether it is safe
@@ -354,6 +371,7 @@ class SyncService {
     final remaining = await getUnsyncedSummary();
     result.remainingClients = remaining['totalClients'] as int;
     result.remainingForms = remaining['totalForms'] as int;
+    result.remainingDeletions = remaining['totalDeletions'] as int;
 
     return result;
   }
@@ -386,13 +404,12 @@ class SyncService {
 
     final String firestoreId;
     if (existingId != null && existingId.isNotEmpty) {
-      await FirestoreService.instance.upsertForm(existingId, formForCloud);
       firestoreId = existingId;
-      print('✅ Form $localFormId updated in cloud ($firestoreId)');
     } else {
-      firestoreId = await FirestoreService.instance.createForm(formForCloud);
-      print('✅ Form $localFormId created in cloud ($firestoreId)');
+      firestoreId = FirestoreService.instance.newFormId();
+      await DatabaseService.instance.reserveFirestoreId('forms', localFormId, firestoreId);
     }
+    await FirestoreService.instance.upsertForm(firestoreId, formForCloud);
 
     await DatabaseService.instance.updateFormFirestoreId(localFormId, firestoreId);
   }
@@ -403,10 +420,11 @@ class SyncService {
     return text.length > 140 ? '${text.substring(0, 140)}…' : text;
   }
 
-  /// Manually download all data from cloud (additive only - never deletes local data)
+  /// Manually download all data from cloud. Local data is only removed when
+  /// another device deleted it and it has no changes here.
   Future<Map<String, int>> manualDownloadFromCloud() async {
     if (!await isOnline()) {
-      throw Exception('No internet connection');
+      throw Exception('Nu există conexiune la internet.');
     }
 
     int newClients = 0;
@@ -414,14 +432,27 @@ class SyncService {
 
     final userId = DatabaseService.instance.currentUserId;
     if (userId == null) {
-      throw Exception('User not authenticated');
+      throw Exception('Nu ești autentificat.');
     }
 
     print('📥 Starting manual download from cloud...');
 
     try {
       // Download all clients from Firestore
-      final cloudClients = await FirestoreService.instance.getAllClients();
+      final fetchedClients = await FirestoreService.instance.fetchClients();
+      final fetchedForms = await FirestoreService.instance.fetchForms();
+
+      final removed = await DatabaseService.instance.applyCloudDeletions(
+        clientIds: fetchedClients.deleted,
+        formIds: fetchedForms.deleted,
+      );
+      for (final id in removed.formIds) {
+        await GeneratedDocumentsService.instance.deleteForForm('$id');
+      }
+
+      final deletedClientIds = await DatabaseService.instance.getDeletedIds('clients');
+      final deletedFormIds = await DatabaseService.instance.getDeletedIds('forms');
+      final cloudClients = fetchedClients.live.where((c) => !deletedClientIds.contains(c.id)).toList();
       print('📥 Found ${cloudClients.length} clients in cloud');
 
       final db = await DatabaseService.instance.database;
@@ -451,7 +482,7 @@ class SyncService {
       }
 
       // Download all forms from Firestore
-      final cloudForms = await FirestoreService.instance.getAllForms();
+      final cloudForms = fetchedForms.live.where((f) => !deletedFormIds.contains(f.id)).toList();
       print('📥 Found ${cloudForms.length} forms in cloud');
 
       // Get existing form firestore_ids from local database
@@ -510,6 +541,8 @@ class SyncService {
       return {
         'newClients': newClients,
         'newForms': newForms,
+        'removedClients': removed.clients,
+        'removedForms': removed.formIds.length,
       };
     } catch (e) {
       print('❌ Download failed: $e');

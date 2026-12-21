@@ -459,7 +459,8 @@ class _ClientCardState extends State<ClientCard>
             const Text('Șterge Client'),
           ],
         ),
-        content: Text('Ești sigur că vrei să ștergi "${widget.client.name}"? Această acțiune este ireversibilă.'),
+        content: Text('Ștergi clientul "${widget.client.name}" și toate rapoartele lui?\n\n'
+            'Nu mai poate fi recuperat din aplicație. Din cloud dispare la următoarea încărcare.'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context),

@@ -8,6 +8,7 @@ import '../../pdf/pv_documents.dart';
 import '../../services/generated_documents_service.dart';
 import '../../pdf/service_documents.dart';
 import '../../pdf/vtp_documents.dart';
+import '../widgets/progress_dialog.dart';
 
 class PdfExportScreen extends StatefulWidget {
   final ISCIRForm form;
@@ -149,7 +150,7 @@ class _PdfExportScreenState extends State<PdfExportScreen> with TickerProviderSt
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Export ${_getPdfDisplayName(widget.selectedPdfType)}',
+                  'Exportă ${_getPdfDisplayName(widget.selectedPdfType)}',
                   style: const TextStyle(
                     fontSize: 24,
                     fontWeight: FontWeight.bold,
@@ -482,35 +483,19 @@ class _PdfExportScreenState extends State<PdfExportScreen> with TickerProviderSt
   Future<void> _downloadPdf() async {
     if (_currentPdfBytes == null) return;
 
-    // Show loading indicator
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (context) => Center(
-        child: Container(
-          padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: const [
-              CircularProgressIndicator(),
-              SizedBox(height: 16),
-              Text('Se salveaza PDF...'),
-            ],
-          ),
-        ),
-      ),
-    );
+    final close = showProgressDialog(context, 'Se salvează PDF-ul...');
 
     try {
       final pdfService = SimplePdfGenerationService.instance;
-      await pdfService.savePdfToDevice(_currentPdfBytes!, _currentFileName);
+      final String? path;
+      try {
+        path = await pdfService.savePdfToDevice(_currentPdfBytes!, _currentFileName);
+      } finally {
+        close();
+      }
+      if (path == null) return;
 
       if (!mounted) return;
-      Navigator.pop(context); // Close loading dialog
 
       // Show success message with file location
       ScaffoldMessenger.of(context).showSnackBar(
@@ -520,7 +505,7 @@ class _PdfExportScreenState extends State<PdfExportScreen> with TickerProviderSt
               Icon(Icons.check_circle, color: Colors.white),
               SizedBox(width: 12),
               Expanded(
-                child: Text('PDF salvat in folderul Download!'),
+                child: Text('PDF salvat!'),
               ),
             ],
           ),
@@ -537,7 +522,6 @@ class _PdfExportScreenState extends State<PdfExportScreen> with TickerProviderSt
       );
     } catch (e) {
       if (!mounted) return;
-      Navigator.pop(context); // Close loading dialog
 
       _showErrorSnackBar('Eroare la salvarea PDF: $e');
     }
@@ -547,13 +531,14 @@ class _PdfExportScreenState extends State<PdfExportScreen> with TickerProviderSt
   Future<void> _downloadAll() async {
     try {
       final pdfService = SimplePdfGenerationService.instance;
+      var saved = 0;
       for (final doc in _documents) {
-        await pdfService.savePdfToDevice(doc.bytes, doc.fileName);
+        if (await pdfService.savePdfToDevice(doc.bytes, doc.fileName) != null) saved++;
       }
-      if (!mounted) return;
+      if (!mounted || saved == 0) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('${_documents.length} PDF-uri salvate în folderul Download!'),
+          content: Text('PDF-uri salvate: $saved'),
           backgroundColor: Colors.green,
           behavior: SnackBarBehavior.floating,
         ),

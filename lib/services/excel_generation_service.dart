@@ -7,7 +7,7 @@ import 'package:flutter_file_dialog/flutter_file_dialog.dart';
 import '../models/client.dart';
 import '../models/form.dart';
 import '../models/form_flags.dart';
-import '../services/firestore_service.dart';
+import '../services/database_service.dart';
 
 class ExcelGenerationService {
   static final ExcelGenerationService instance = ExcelGenerationService._();
@@ -18,25 +18,28 @@ class ExcelGenerationService {
     required int trimester,
     String action = 'download',
   }) async {
-    try {
-      // print('DEBUG EXCEL: Starting Excel generation for year=$year, trimester=$trimester');
+    final bytes = await buildReport(year: year, trimester: trimester);
+    final fileName = 'Registru_Aparate_${_getTrimesterName(trimester)}_$year.xlsx';
 
-      final allForms = await FirestoreService.instance.getAllForms();
-      // print('DEBUG EXCEL: Loaded ${allForms.length} forms from Firebase');
+    if (action == 'share') {
+      await _shareExcel(bytes, fileName);
+    } else {
+      await _saveExcelToDownloads(bytes, fileName);
+    }
+  }
 
-      final filteredForms = _filterFormsByTrimester(allForms, year, trimester);
-      // print('DEBUG EXCEL: Filtered to ${filteredForms.length} forms for this trimester');
+  /// The register of the trimester, from the data on this device. Only
+  /// verification reports (VTP) belong in it, not service contracts or PVs.
+  Future<List<int>> buildReport({required int year, required int trimester}) async {
+      final allForms = await DatabaseService.instance.getAllForms();
+      final filteredForms = _filterFormsByTrimester(
+          allForms.where((f) => f.formType == FormType.raportIscir).toList(), year, trimester);
 
       filteredForms.sort((a, b) {
         final numA = int.tryParse(a.reportNumber) ?? 0;
         final numB = int.tryParse(b.reportNumber) ?? 0;
         return numA.compareTo(numB);
       });
-
-      // print('DEBUG EXCEL: Forms after sorting:');
-      // for (final form in filteredForms) {
-      //   print('  - Form ID: ${form.id}, reportNumber: ${form.reportNumber}, formData.report_no: ${form.formData['report_no']}');
-      // }
 
       final excel = Excel.createExcel();
 
@@ -93,11 +96,11 @@ class ExcelGenerationService {
 
       mainSheet.merge(CellIndex.indexByColumnRow(columnIndex: 8, rowIndex: 0),
           CellIndex.indexByColumnRow(columnIndex: 8, rowIndex: 1));
-      _setCell(mainSheet, 8, 0, 'Nr. De fabricație/ an de fabricație', headerStyleVertical);
+      _setCell(mainSheet, 8, 0, 'Nr. de fabricație/ an de fabricație', headerStyleVertical);
 
       mainSheet.merge(CellIndex.indexByColumnRow(columnIndex: 9, rowIndex: 0),
           CellIndex.indexByColumnRow(columnIndex: 9, rowIndex: 1));
-      _setCell(mainSheet, 9, 0, 'Producator/ Furnizor', headerStyleVertical);
+      _setCell(mainSheet, 9, 0, 'Producător/ Furnizor', headerStyleVertical);
 
       mainSheet.merge(CellIndex.indexByColumnRow(columnIndex: 10, rowIndex: 0),
           CellIndex.indexByColumnRow(columnIndex: 10, rowIndex: 1));
@@ -138,7 +141,8 @@ class ExcelGenerationService {
       int entryNumber = 1;
 
       for (final form in filteredForms) {
-        final client = await FirestoreService.instance.getClient(form.clientId);
+        final localId = int.tryParse(form.clientId);
+        final client = localId == null ? null : await DatabaseService.instance.getClient(localId);
 
         if (client != null) {
           await _addFormRow(mainSheet, currentRow, entryNumber, client, form);
@@ -163,23 +167,8 @@ class ExcelGenerationService {
       mainSheet.setColumnWidth(13, 20);
 
       final bytes = excel.encode();
-      if (bytes == null) throw Exception('Failed to encode Excel file');
-
-      final trimesterName = _getTrimesterName(trimester);
-      final fileName = 'Registru_Aparate_${trimesterName}_${year}.xlsx';
-
-      if (action == 'share') {
-        // Share using system share dialog
-        await _shareExcel(bytes, fileName);
-      } else {
-        // Save directly to Downloads
-        await _saveExcelToDownloads(bytes, fileName);
-      }
-
-    } catch (e) {
-      print('Error generating Excel report: $e');
-      rethrow;
-    }
+      if (bytes == null) throw Exception('Fișierul Excel nu a putut fi creat');
+      return bytes;
   }
 
   /// Share Excel file using system share dialog
@@ -190,10 +179,8 @@ class ExcelGenerationService {
       final file = File(filePath);
       await file.writeAsBytes(excelBytes);
 
-      await Share.shareXFiles([XFile(filePath)], text: 'Registru Evidenta Aparate');
-      print('✅ Excel shared successfully');
+      await Share.shareXFiles([XFile(filePath)], text: 'Registru de evidență aparate');
     } catch (e) {
-      print('❌ Error sharing Excel: $e');
       rethrow;
     }
   }
@@ -210,13 +197,11 @@ class ExcelGenerationService {
       final filePath = await FlutterFileDialog.saveFile(params: params);
 
       if (filePath != null) {
-        print('✅ Excel saved to: $filePath');
         return filePath;
       } else {
-        throw Exception('User cancelled save');
+        return null; // the user closed the save window
       }
     } catch (e) {
-      print('❌ Error saving Excel: $e');
       rethrow;
     }
   }
@@ -251,7 +236,8 @@ class ExcelGenerationService {
     _setCell(sheet, 0, row, entryNumber.toString(), centerStyle);
 
     /// Column 1: Deținător/Utilizator
-    final detinator = formData['detinator_client'] ?? '${client.firstName} ${client.lastName}';
+    final detinator = formData['detinator_client'] ??
+        (client.holder.trim().isNotEmpty ? client.holder.trim() : client.name);
     _setCell(sheet, 1, row, detinator, dataStyle);
 
     /// Column 2: Localitatea/Județ
@@ -277,7 +263,7 @@ class ExcelGenerationService {
     _setCell(sheet, 5, row, operation, dataStyle);
 
     /// Column 6: Tip (model of equipment)
-    final tip = formData['model'] ?? formData['tip'] ?? 'C12';
+    final tip = formData['model'] ?? formData['tip'] ?? '';
     _setCell(sheet, 6, row, tip, dataStyle);
 
     /// Column 7: Parametrii principali (CO, O2, NO, CO2, Ea, u)
@@ -294,14 +280,14 @@ class ExcelGenerationService {
 
     /// Column 10: Raport de verificare Nr./Data
     final reportInfo = '${form.reportNumber}/${_formatDate(form.reportDate)}';
-    print('DEBUG EXCEL: Column 10 reportInfo = "$reportInfo"');
     _setCell(sheet, 10, row, reportInfo, dataStyle);
 
     /// Column 11: Livret aparat Nr. Înregistrare/data
     _setCell(sheet, 11, row, '', dataStyle);
 
     /// Column 12: Scadența următoarei verificări (2 years from report date)
-    final nextVerification = form.reportDate.add(Duration(days: 365 * 2));
+    final date = form.reportDate;
+    final nextVerification = DateTime(date.year + 2, date.month, date.day);
     _setCell(sheet, 12, row, _formatDate(nextVerification), centerStyle);
 
     /// Column 13: Observații

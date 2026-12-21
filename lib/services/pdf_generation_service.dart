@@ -1411,12 +1411,7 @@ class SimplePdfGenerationService {
 
       final filePath = await FlutterFileDialog.saveFile(params: params);
 
-      if (filePath != null) {
-        print('✅ PDF saved to: $filePath');
-        return filePath;
-      } else {
-        throw Exception('User cancelled save');
-      }
+      return filePath; // null when the user closes the save window
     } catch (e) {
       print('❌ Error saving PDF: $e');
       rethrow;

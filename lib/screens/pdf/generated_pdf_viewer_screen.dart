@@ -32,10 +32,10 @@ class _GeneratedPdfViewerScreenState extends State<GeneratedPdfViewerScreen> {
 
   Future<void> _download(Uint8List bytes) async {
     try {
-      await SimplePdfGenerationService.instance.savePdfToDevice(bytes, widget.document.fileName);
-      _message('PDF salvat!');
+      final path = await SimplePdfGenerationService.instance.savePdfToDevice(bytes, widget.document.fileName);
+      if (path != null) _message('PDF salvat!');
     } catch (e) {
-      if (!e.toString().contains('cancelled')) _message('Eroare la salvare: $e', error: true);
+      _message('Eroare la salvare: $e', error: true);
     }
   }
 

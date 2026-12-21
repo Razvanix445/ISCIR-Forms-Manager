@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import '../models/form.dart';
 import '../services/sync_service.dart';
 import '../services/database_service.dart';
+import '../services/firestore_service.dart';
 import '../services/generated_documents_service.dart';
 
 class FormProvider with ChangeNotifier {
@@ -25,7 +26,7 @@ class FormProvider with ChangeNotifier {
 
       if (localClientId == null) {
         print('ERROR: Invalid client ID: $clientId');
-        _error = 'Invalid client ID';
+        _error = 'ID de client invalid';
         _forms = [];
         return;
       }
@@ -34,7 +35,7 @@ class FormProvider with ChangeNotifier {
       print('DEBUG: Loaded ${_forms.length} forms for client $localClientId');
     } catch (e) {
       print('ERROR: Failed to load forms: $e');
-      _error = 'Failed to load forms: $e';
+      _error = 'Formularele nu au putut fi încărcate: $e';
       _forms = [];
     } finally {
       _isLoading = false;
@@ -55,14 +56,26 @@ class FormProvider with ChangeNotifier {
       final localClientId = int.tryParse(clientId);
       if (localClientId == null) {
         print('ERROR: Invalid client ID: $clientId');
-        _error = 'Invalid client ID';
+        _error = 'ID de client invalid';
         notifyListeners();
         return false;
       }
 
       final now = DateTime.now();
 
-      final highestReportNumber = await DatabaseService.instance.getHighestReportNumber(formType);
+      var highestReportNumber = await DatabaseService.instance.getHighestReportNumber(formType);
+      // Another device may have used numbers that are not here yet. Offline
+      // the local counter is all there is.
+      try {
+        if (await SyncService.instance.isOnline()) {
+          final cloud = await FirestoreService.instance
+              .highestReportNumber(formType)
+              .timeout(const Duration(seconds: 4));
+          if (cloud > highestReportNumber) highestReportNumber = cloud;
+        }
+      } catch (e) {
+        print('Cloud numbers not available: $e');
+      }
       final autoReportNumber = (highestReportNumber + 1).toString();
 
       print('DEBUG: Generated report number: $autoReportNumber (highest was $highestReportNumber)');
@@ -82,7 +95,7 @@ class FormProvider with ChangeNotifier {
       final localFormId = int.tryParse(localFormIdStr);
       if (localFormId == null) {
         print('ERROR: Invalid form ID returned: $localFormIdStr');
-        _error = 'Failed to create form';
+        _error = 'Formularul nu a putut fi creat';
         notifyListeners();
         return false;
       }
@@ -103,7 +116,7 @@ class FormProvider with ChangeNotifier {
       return true;
     } catch (e) {
       print('ERROR: Failed to create form: $e');
-      _error = 'Failed to create form: $e';
+      _error = 'Formularul nu a putut fi creat: $e';
       notifyListeners();
       return false;
     }
@@ -114,7 +127,7 @@ class FormProvider with ChangeNotifier {
     try {
       final formIdInt = int.tryParse(formId);
       if (formIdInt == null) {
-        _error = 'Invalid form ID';
+        _error = 'ID de formular invalid';
         notifyListeners();
         return false;
       }
@@ -126,7 +139,7 @@ class FormProvider with ChangeNotifier {
 
       return true;
     } catch (e) {
-      _error = 'Failed to save field: $e';
+      _error = 'Câmpul nu a putut fi salvat: $e';
       notifyListeners();
       return false;
     }
@@ -137,7 +150,7 @@ class FormProvider with ChangeNotifier {
     try {
       final formIdInt = int.tryParse(formId);
       if (formIdInt == null) {
-        _error = 'Invalid form ID';
+        _error = 'ID de formular invalid';
         notifyListeners();
         return false;
       }
@@ -169,7 +182,7 @@ class FormProvider with ChangeNotifier {
 
       return true;
     } catch (e) {
-      _error = 'Failed to save form data: $e';
+      _error = 'Datele nu au putut fi salvate: $e';
       notifyListeners();
       return false;
     }
@@ -180,7 +193,7 @@ class FormProvider with ChangeNotifier {
     try {
       final formIdInt = int.tryParse(formId);
       if (formIdInt == null) {
-        _error = 'Invalid form ID';
+        _error = 'ID de formular invalid';
         notifyListeners();
         return false;
       }
@@ -192,7 +205,7 @@ class FormProvider with ChangeNotifier {
       notifyListeners();
       return true;
     } catch (e) {
-      _error = 'Failed to delete form: $e';
+      _error = 'Formularul nu a putut fi șters: $e';
       notifyListeners();
       return false;
     }

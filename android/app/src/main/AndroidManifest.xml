@@ -6,7 +6,7 @@
         android:maxSdkVersion="32" />
 
     <application
-        android:label="ISCIR Forms Manager"
+        android:label="Formulare ISCIR"
         android:name="${applicationName}"
         android:icon="@mipmap/launcher_icon">
         <activity

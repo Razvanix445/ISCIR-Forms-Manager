@@ -220,14 +220,14 @@ class _TrimesterSelectionDialogState extends State<TrimesterSelectionDialog> {
                 TextButton(
                   onPressed: () => Navigator.pop(context),
                   child: const Text(
-                    'Anuleaza',
+                    'Anulează',
                     style: TextStyle(fontSize: 16),
                   ),
                 ),
                 const Spacer(),
                 // Share button (icon only)
                 Tooltip(
-                  message: 'Partajeaza',
+                  message: 'Partajează',
                   child: Container(
                     decoration: BoxDecoration(
                       color: Colors.blue,
@@ -257,7 +257,7 @@ class _TrimesterSelectionDialogState extends State<TrimesterSelectionDialog> {
                 const SizedBox(width: 12),
                 // Download button (icon only)
                 Tooltip(
-                  message: 'Descarca',
+                  message: 'Descarcă',
                   child: Container(
                     decoration: BoxDecoration(
                       color: Colors.green,

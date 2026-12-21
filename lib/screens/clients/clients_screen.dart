@@ -5,11 +5,12 @@ import '../../main.dart';
 import '../../providers/client_provider.dart';
 import '../../providers/auth_provider.dart';
 import '../../models/client.dart';
-import '../../services/database_service.dart';
+import '../../models/counting.dart';
 import '../../services/excel_generation_service.dart';
 import '../../services/sync_service.dart';
 import '../excel/trimester_selection_dialog.dart';
 import '../forms/widgets/client_card.dart';
+import '../widgets/progress_dialog.dart';
 import 'add_edit_client_screen.dart';
 
 class ClientsScreen extends StatefulWidget {
@@ -25,6 +26,7 @@ class _ClientsScreenState extends State<ClientsScreen> with TickerProviderStateM
 
   final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
+  final ScrollController _scrollController = ScrollController();
 
   @override
   void initState() {
@@ -38,6 +40,7 @@ class _ClientsScreenState extends State<ClientsScreen> with TickerProviderStateM
     );
 
     _searchController.addListener(_onSearchChanged);
+    context.read<ClientProvider>().reset();
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       context.read<ClientProvider>().loadClients();
@@ -49,44 +52,21 @@ class _ClientsScreenState extends State<ClientsScreen> with TickerProviderStateM
   void dispose() {
     _animationController.dispose();
     _searchController.dispose();
+    _scrollController.dispose();
     super.dispose();
   }
 
   void _onSearchChanged() {
-    setState(() {
-      _searchQuery = _searchController.text.toLowerCase();
-    });
-
-    // Trigger search when user types
-    if (_searchQuery.isNotEmpty) {
-      context.read<ClientProvider>().searchClients(_searchQuery);
-    } else {
-      // Load recent clients when search is cleared
-      context.read<ClientProvider>().loadClients();
-    }
+    // The controller also reports cursor moves; only a new text matters.
+    if (_searchController.text == _searchQuery) return;
+    setState(() => _searchQuery = _searchController.text);
+    context.read<ClientProvider>().search(_searchQuery);
   }
 
-  List<Client> _getFilteredClients(List<Client> clients) {
-    if (_searchQuery.isEmpty) {
-      return clients;
-    }
-
-    return clients.where((client) {
-      final name = '${client.firstName} ${client.lastName}'.toLowerCase();
-      final email = client.email.toLowerCase();
-      final address = client.address.toLowerCase();
-      final phone = client.phone.toLowerCase();
-      final holder = client.holder.toLowerCase();
-      final cif = client.cif.toLowerCase();
-      final representative = client.representative.toLowerCase();
-      return name.contains(_searchQuery) ||
-          cif.contains(_searchQuery) ||
-          representative.contains(_searchQuery) ||
-          email.contains(_searchQuery) ||
-          address.contains(_searchQuery) ||
-          phone.contains(_searchQuery) ||
-          holder.contains(_searchQuery);
-    }).toList();
+  void _goToPage(int page) {
+    FocusManager.instance.primaryFocus?.unfocus();
+    context.read<ClientProvider>().goToPage(page);
+    if (_scrollController.hasClients) _scrollController.jumpTo(0);
   }
 
   @override
@@ -98,6 +78,7 @@ class _ClientsScreenState extends State<ClientsScreen> with TickerProviderStateM
           children: [
             ModernHeader(
               title: 'Clienți',
+              showBackButton: false, // this is the first screen
               subtitle: 'Gestionează clienții și formularele',
               actions: [
                 IconButton(
@@ -131,17 +112,15 @@ class _ClientsScreenState extends State<ClientsScreen> with TickerProviderStateM
                       return _buildErrorState(clientProvider);
                     }
 
-                    final clients = _searchQuery.isEmpty
-                        ? clientProvider.recentClients
-                        : clientProvider.searchResults;
+                    final clients = clientProvider.pageClients;
 
                     if (clients.isEmpty) {
-                      return _searchQuery.isEmpty
+                      return _searchQuery.trim().isEmpty
                           ? _buildEmptyState()
                           : _buildNoResultsState();
                     }
 
-                    return _buildClientsList(clients);
+                    return _buildClientsList(clients, clientProvider.page);
                   },
                 ),
               ),
@@ -150,6 +129,7 @@ class _ClientsScreenState extends State<ClientsScreen> with TickerProviderStateM
         ),
       ),
       floatingActionButton: _buildModernFAB(),
+      bottomNavigationBar: _buildPagination(),
     );
   }
 
@@ -353,10 +333,7 @@ class _ClientsScreenState extends State<ClientsScreen> with TickerProviderStateM
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 OutlinedButton.icon(
-                  onPressed: () {
-                    _searchController.clear();
-                    _onSearchChanged();
-                  },
+                  onPressed: _searchController.clear,
                   icon: const Icon(Icons.clear, size: 18),
                   label: const Text('Reîncarcă toți clienții'),
                   style: OutlinedButton.styleFrom(
@@ -403,10 +380,7 @@ class _ClientsScreenState extends State<ClientsScreen> with TickerProviderStateM
                   suffixIcon: _searchQuery.isNotEmpty
                       ? IconButton(
                     icon: Icon(Icons.clear, color: Colors.grey.shade400),
-                    onPressed: () {
-                      _searchController.clear();
-                      _onSearchChanged();
-                    },
+                    onPressed: _searchController.clear,
                   )
                       : null,
                   border: InputBorder.none,
@@ -421,23 +395,71 @@ class _ClientsScreenState extends State<ClientsScreen> with TickerProviderStateM
     );
   }
 
-  Widget _buildClientsList(List<Client> clients) {
+  Widget _buildClientsList(List<Client> clients, int page) {
     return ListView.builder(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+      key: ValueKey(page),
+      controller: _scrollController,
+      // room at the bottom so the floating buttons do not hide the last card
+      padding: const EdgeInsets.fromLTRB(20, 10, 20, 220),
       itemCount: clients.length,
       itemBuilder: (context, index) {
         return TweenAnimationBuilder<double>(
-          duration: Duration(milliseconds: 300 + (index * 100)),
+          key: ValueKey(clients[index].id),
+          duration: Duration(milliseconds: 250 + (index * 30)),
           tween: Tween(begin: 0.0, end: 1.0),
           builder: (context, value, child) {
             return Transform.translate(
-              offset: Offset(0, 50 * (1 - value)),
+              offset: Offset(0, 40 * (1 - value)),
               child: Opacity(
                 opacity: value,
                 child: ClientCard(client: clients[index]),
               ),
             );
           },
+        );
+      },
+    );
+  }
+
+  Widget _buildPagination() {
+    return Consumer<ClientProvider>(
+      builder: (context, provider, _) {
+        final total = provider.matches.length;
+        if (total == 0) return const SizedBox.shrink();
+        final page = provider.page;
+        final pages = provider.pageCount;
+        return Material(
+          color: Colors.white,
+          elevation: 8,
+          child: SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              child: Row(
+                children: [
+                  OutlinedButton.icon(
+                    onPressed: page > 0 ? () => _goToPage(page - 1) : null,
+                    icon: const Icon(Icons.chevron_left),
+                    label: const Text('Anterior'),
+                  ),
+                  Expanded(
+                    child: Text(
+                      'Pagina ${page + 1} din $pages · ${countLabel(total, 'client', 'clienți')}',
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                  OutlinedButton(
+                    onPressed: page < pages - 1 ? () => _goToPage(page + 1) : null,
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [Text('Următor'), SizedBox(width: 8), Icon(Icons.chevron_right, size: 18)],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
         );
       },
     );
@@ -559,11 +581,12 @@ class _ClientsScreenState extends State<ClientsScreen> with TickerProviderStateM
       final clients = summary['clients'] as List<Map<String, dynamic>>;
       final totalClients = summary['totalClients'] as int;
       final totalForms = summary['totalForms'] as int;
+      final totalDeletions = summary['totalDeletions'] as int;
 
       if (!mounted) return;
 
       // If nothing to upload
-      if (totalClients == 0) {
+      if (totalClients == 0 && totalDeletions == 0) {
         showDialog(
           context: context,
           builder: (context) => AlertDialog(
@@ -618,7 +641,7 @@ class _ClientsScreenState extends State<ClientsScreen> with TickerProviderStateM
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Găsit $totalClients ${totalClients == 1 ? 'client' : 'clienți'} nesincronizat${totalClients == 1 ? '' : 'i'}:',
+                'Clienți cu date nesincronizate: $totalClients',
                 style: const TextStyle(fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 12),
@@ -638,7 +661,7 @@ class _ClientsScreenState extends State<ClientsScreen> with TickerProviderStateM
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
-                                '$name ($formCount ${formCount == 1 ? 'formular' : 'formulare'})',
+                                '$name (${countLabel(formCount, 'formular', 'formulare')})',
                                 style: const TextStyle(fontSize: 14),
                               ),
                             ),
@@ -662,7 +685,8 @@ class _ClientsScreenState extends State<ClientsScreen> with TickerProviderStateM
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        'Total: $totalClients ${totalClients == 1 ? 'client' : 'clienți'}, $totalForms ${totalForms == 1 ? 'formular' : 'formulare'}',
+                        'Total: ${countLabel(totalClients, 'client', 'clienți')}, ${countLabel(totalForms, 'formular', 'formulare')}'
+                        '${totalDeletions > 0 ? ', ${countLabel(totalDeletions, 'ștergere', 'ștergeri')}' : ''}',
                         style: const TextStyle(fontSize: 14, color: Colors.blue),
                       ),
                     ),
@@ -690,33 +714,14 @@ class _ClientsScreenState extends State<ClientsScreen> with TickerProviderStateM
 
       if (confirmed != true || !mounted) return;
 
-      // Show progress dialog
-      showDialog(
-        context: context,
-        barrierDismissible: false,
-        builder: (context) => AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              CircularProgressIndicator(
-                valueColor: AlwaysStoppedAnimation<Color>(Colors.orange),
-              ),
-              const SizedBox(height: 20),
-              const Text(
-                'Se încarcă datele în cloud...',
-                style: TextStyle(fontSize: 16),
-              ),
-            ],
-          ),
-        ),
-      );
-
-      // Perform upload
-      final results = await SyncService.instance.manualUploadToCloud();
-
+      final close = showProgressDialog(context, 'Se încarcă datele în cloud...', color: Colors.orange);
+      final UploadResult results;
+      try {
+        results = await SyncService.instance.manualUploadToCloud();
+      } finally {
+        close();
+      }
       if (!mounted) return;
-      Navigator.pop(context); // Close progress dialog
 
       // Show results dialog
       final successClients = results.successClients;
@@ -775,7 +780,7 @@ class _ClientsScreenState extends State<ClientsScreen> with TickerProviderStateM
                   ),
                 ],
               ),
-              if (failClients > 0 || failForms > 0) ...[
+              if (results.hasFailures) ...[
                 const SizedBox(height: 8),
                 Row(
                   children: [
@@ -807,6 +812,10 @@ class _ClientsScreenState extends State<ClientsScreen> with TickerProviderStateM
                     ),
                   ),
                 ],
+              ],
+              if (results.successDeletions > 0) ...[
+                const SizedBox(height: 8),
+                Text('Ștergeri trimise în cloud: ${results.successDeletions}', style: const TextStyle(fontSize: 16)),
               ],
               if (results.remainingClients > 0 || results.remainingForms > 0) ...[
                 const SizedBox(height: 8),
@@ -933,7 +942,8 @@ class _ClientsScreenState extends State<ClientsScreen> with TickerProviderStateM
           ],
         ),
         content: const Text(
-          'Aceasta va descărca toți clienții și formularele din cloud care nu există deja local.\n\nDatele locale existente nu vor fi șterse.',
+          'Se descarcă toți clienții și formularele din cloud care nu există pe acest dispozitiv.\n\n'
+          'Ce a fost șters pe alt dispozitiv se șterge și aici, dacă nu ai modificări neîncărcate la acele date.',
         ),
         actions: [
           TextButton(
@@ -954,37 +964,25 @@ class _ClientsScreenState extends State<ClientsScreen> with TickerProviderStateM
 
     if (confirmed != true || !mounted) return;
 
-    // Show progress dialog
-    showDialog(
-      context: context,
-      barrierDismissible: false,
-      builder: (context) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            CircularProgressIndicator(
-              valueColor: AlwaysStoppedAnimation<Color>(Colors.blue),
-            ),
-            const SizedBox(height: 20),
-            const Text(
-              'Se descarcă datele din cloud...',
-              style: TextStyle(fontSize: 16),
-            ),
-          ],
-        ),
-      ),
-    );
+    final close = showProgressDialog(context, 'Se descarcă datele din cloud...', color: Colors.blue);
 
     try {
       // Perform download
-      final results = await SyncService.instance.manualDownloadFromCloud();
+      final Map<String, int> results;
+      try {
+        results = await SyncService.instance.manualDownloadFromCloud();
+      } finally {
+        close();
+      }
 
       if (!mounted) return;
-      Navigator.pop(context); // Close progress dialog
 
       final newClients = results['newClients'] ?? 0;
       final newForms = results['newForms'] ?? 0;
+
+      final removedClients = results['removedClients'] ?? 0;
+      final removedForms = results['removedForms'] ?? 0;
+      context.read<ClientProvider>().loadClients();
 
       // Show results dialog
       showDialog(
@@ -1034,7 +1032,15 @@ class _ClientsScreenState extends State<ClientsScreen> with TickerProviderStateM
                   ),
                 ],
               ),
-              if (newClients == 0 && newForms == 0) ...[
+              if (removedClients > 0 || removedForms > 0) ...[
+                const SizedBox(height: 8),
+                Text(
+                  'Șterse (au fost șterse pe alt dispozitiv): '
+                  '${countLabel(removedClients, 'client', 'clienți')}, ${countLabel(removedForms, 'formular', 'formulare')}',
+                  style: const TextStyle(fontSize: 16),
+                ),
+              ],
+              if (newClients == 0 && newForms == 0 && removedClients == 0 && removedForms == 0) ...[
                 const SizedBox(height: 8),
                 Container(
                   padding: const EdgeInsets.all(12),
@@ -1072,7 +1078,6 @@ class _ClientsScreenState extends State<ClientsScreen> with TickerProviderStateM
       );
     } catch (e) {
       if (!mounted) return;
-      Navigator.pop(context); // Close progress dialog
 
       showDialog(
         context: context,
@@ -1120,74 +1125,18 @@ class _ClientsScreenState extends State<ClientsScreen> with TickerProviderStateM
 
       if (!mounted) return;
 
-      showDialog(
-        context: context,
-        barrierDismissible: false,
-        builder: (context) => AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              CircularProgressIndicator(
-                valueColor: AlwaysStoppedAnimation<Color>(
-                  Theme.of(context).colorScheme.primary,
-                ),
-              ),
-              const SizedBox(height: 20),
-              const Text('Se generează raportul Excel...'),
-            ],
-          ),
-        ),
-      );
-
-      // Use year and trimester directly
-      await ExcelGenerationService.instance.generateClientReport(
-        year: year,
-        trimester: trimester,
-        action: action,  // Pass the action
-      );
-
-      if (!mounted) return;
-      Navigator.pop(context);
-
-      // // Show appropriate success message
-      // ScaffoldMessenger.of(context).showSnackBar(
-      //   SnackBar(
-      //     content: Column(
-      //       mainAxisSize: MainAxisSize.min,
-      //       crossAxisAlignment: CrossAxisAlignment.start,
-      //       children: [
-      //         Row(
-      //           children: [
-      //             const Icon(Icons.check_circle, color: Colors.white),
-      //             const SizedBox(width: 12),
-      //             Expanded(
-      //               child: Text(
-      //                 action == 'share'
-      //                     ? 'Raportul Excel a fost partajat cu succes!'
-      //                     : 'Raportul Excel a fost salvat cu succes!',
-      //               ),
-      //             ),
-      //           ],
-      //         ),
-      //         if (action == 'download') ...[
-      //           const SizedBox(height: 4),
-      //           Text(
-      //             'Gaseste-l in folderul Downloads',
-      //             style: TextStyle(fontSize: 12, color: Colors.white.withOpacity(0.9)),
-      //           ),
-      //         ],
-      //       ],
-      //     ),
-      //     backgroundColor: Colors.green,
-      //     behavior: SnackBarBehavior.floating,
-      //     shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-      //     duration: const Duration(seconds: 4),
-      //   ),
-      // );
+      final close = showProgressDialog(context, 'Se generează raportul Excel...');
+      try {
+        await ExcelGenerationService.instance.generateClientReport(
+          year: year,
+          trimester: trimester,
+          action: action,
+        );
+      } finally {
+        close();
+      }
     } catch (e) {
       if (!mounted) return;
-      Navigator.pop(context);
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(

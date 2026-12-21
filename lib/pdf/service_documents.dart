@@ -50,7 +50,8 @@ class ServiceDocuments {
       'data': date(form, d),
       'beneficiar_nume': f('beneficiar_nume'),
       'beneficiar_localitate': f('beneficiar_localitate'),
-      'strada': f('strada'),
+      // the paper already prints "str." in front of the line
+      'strada': f('strada').replaceFirst(RegExp(r'^(strada|str\.|str )\s*', caseSensitive: false), ''),
       'nr': f('nr'),
       'bloc': f('bloc'),
       'apartament': f('apartament'),

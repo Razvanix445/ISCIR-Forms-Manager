@@ -143,11 +143,13 @@ class _ServiceContractFormScreenState extends State<ServiceContractFormScreen> {
   }
 
   Future<void> _saveAndClose() async {
+    if (_saving) return; // a second tap or back press must not close twice
     final data = await _save();
     if (data != null && mounted) Navigator.pop(context);
   }
 
   Future<void> _autoSaveAndPop() async {
+    if (_saving) return;
     if (_loading) {
       Navigator.pop(context);
       return;

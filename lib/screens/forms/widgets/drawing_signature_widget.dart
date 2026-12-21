@@ -3,6 +3,8 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
+import '../../widgets/progress_dialog.dart';
+
 class DrawingSignatureWidget extends StatefulWidget {
   final String title;
   final Function(Uint8List?) onSignatureSaved;
@@ -32,7 +34,7 @@ class _DrawingSignatureWidgetState extends State<DrawingSignatureWidget> {
           IconButton(
             onPressed: _clearSignature,
             icon: const Icon(Icons.clear),
-            tooltip: 'Clear',
+            tooltip: 'Șterge',
           ),
         ],
       ),
@@ -41,7 +43,7 @@ class _DrawingSignatureWidgetState extends State<DrawingSignatureWidget> {
           Container(
             padding: const EdgeInsets.all(16),
             child: Text(
-              'Draw your signature below with your finger',
+              'Semnează mai jos cu degetul sau cu stiloul',
               style: Theme.of(context).textTheme.titleMedium,
               textAlign: TextAlign.center,
             ),
@@ -97,7 +99,7 @@ class _DrawingSignatureWidgetState extends State<DrawingSignatureWidget> {
                   child: OutlinedButton.icon(
                     onPressed: _clearSignature,
                     icon: const Icon(Icons.clear),
-                    label: const Text('Clear'),
+                    label: const Text('Șterge'),
                     style: OutlinedButton.styleFrom(
                       padding: const EdgeInsets.symmetric(vertical: 16),
                     ),
@@ -109,7 +111,7 @@ class _DrawingSignatureWidgetState extends State<DrawingSignatureWidget> {
                   child: ElevatedButton.icon(
                     onPressed: _isEmpty ? null : _saveSignature,
                     icon: const Icon(Icons.save),
-                    label: const Text('Save Signature'),
+                    label: const Text('Salvează semnătura'),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: Colors.green,
                       foregroundColor: Colors.white,
@@ -136,52 +138,35 @@ class _DrawingSignatureWidgetState extends State<DrawingSignatureWidget> {
     if (_isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Please draw your signature before saving'),
+          content: Text('Desenează semnătura înainte de salvare'),
           backgroundColor: Colors.orange,
         ),
       );
       return;
     }
 
+    VoidCallback? close;
     try {
-      showDialog(
-        context: context,
-        barrierDismissible: false,
-        builder: (context) => const Center(
-          child: Card(
-            child: Padding(
-              padding: EdgeInsets.all(20),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  CircularProgressIndicator(),
-                  SizedBox(height: 16),
-                  Text('Saving signature...'),
-                ],
-              ),
-            ),
-          ),
-        ),
-      );
+      close = showProgressDialog(context, 'Se salvează semnătura...');
 
       RenderRepaintBoundary boundary = _signatureKey.currentContext!.findRenderObject() as RenderRepaintBoundary;
       ui.Image image = await boundary.toImage(pixelRatio: 2.0);
       ByteData? byteData = await image.toByteData(format: ui.ImageByteFormat.png);
       Uint8List? signature = byteData?.buffer.asUint8List();
 
-      if (mounted) Navigator.of(context).pop();
+      close();
 
       if (signature != null && mounted) {
         widget.onSignatureSaved(signature);
         Navigator.of(context).pop(signature);
       }
     } catch (e) {
-      if (mounted) Navigator.of(context).pop();
+      close?.call();
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('Error saving signature: $e'),
+            content: Text('Semnătura nu a putut fi salvată: $e'),
             backgroundColor: Colors.red,
           ),
         );
@@ -240,38 +225,27 @@ class _DrawingSignatureFieldState extends State<DrawingSignatureField> {
   void initState() {
     super.initState();
     _currentSignature = widget.existingSignature;
-    print('🔍 DrawingSignatureField initState - signatureKey: ${widget.signatureKey}');
-    print('🔍 existingSignature is null: ${widget.existingSignature == null}');
     if (widget.existingSignature != null) {
-      print('🔍 existingSignature size: ${widget.existingSignature!.length} bytes');
     }
   }
 
   @override
   void didUpdateWidget(DrawingSignatureField oldWidget) {
     super.didUpdateWidget(oldWidget);
-    print('🔍 didUpdateWidget called for key: ${widget.signatureKey}');
-    print('🔍 Old signature null: ${oldWidget.existingSignature == null}');
-    print('🔍 New signature null: ${widget.existingSignature == null}');
 
     // Always update if the signature changed (null to non-null, or vice versa, or different data)
     if (widget.existingSignature != oldWidget.existingSignature) {
-      print('🔍 Signature changed! Updating _currentSignature');
       setState(() {
         _currentSignature = widget.existingSignature;
       });
       if (_currentSignature != null) {
-        print('🔍 New signature size: ${_currentSignature!.length} bytes');
       }
     } else {
-      print('🔍 Signature unchanged');
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    print('🔍 Building DrawingSignatureField for ${widget.signatureKey}');
-    print('🔍 _currentSignature is null: ${_currentSignature == null}');
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -328,7 +302,7 @@ class _DrawingSignatureFieldState extends State<DrawingSignatureField> {
                         ),
                         SizedBox(height: 8),
                         Text(
-                          'Tap to Sign',
+                          'Atinge pentru a semna',
                           style: TextStyle(
                             color: Colors.grey,
                             fontSize: 16,
@@ -370,23 +344,19 @@ class _DrawingSignatureFieldState extends State<DrawingSignatureField> {
   }
 
   Future<void> _openSignaturePad() async {
-    print('Opening signature pad for key: ${widget.signatureKey}');
 
     final result = await Navigator.of(context).push<Uint8List>(
       MaterialPageRoute(
         builder: (context) => DrawingSignatureWidget(
-          title: widget.label.isNotEmpty ? widget.label : 'Signature',
+          title: widget.label.isNotEmpty ? widget.label : 'Semnătură',
           onSignatureSaved: (signature) {
-            print('Signature saved callback triggered');
           },
         ),
       ),
     );
 
-    print('Signature pad returned result: ${result != null}');
 
     if (result != null) {
-      print('Calling onSignatureChanged with key: ${widget.signatureKey}');
       setState(() {
         _currentSignature = result;
       });

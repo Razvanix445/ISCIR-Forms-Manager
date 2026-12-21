@@ -136,8 +136,8 @@ class MyAuthProvider with ChangeNotifier {
 
   /// Get current user's display name or email
   String get userDisplayName {
-    if (_user == null) return 'Guest';
-    return _user!.displayName ?? _user!.email ?? 'User';
+    if (_user == null) return 'Vizitator';
+    return _user!.displayName ?? _user!.email ?? 'Utilizator';
   }
 
   /// Check if email is verified

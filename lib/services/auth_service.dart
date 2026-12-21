@@ -42,7 +42,7 @@ class AuthService {
       throw _handleAuthException(e);
     } catch (e) {
       // Handle any other unexpected errors
-      throw 'An unexpected error occurred. Please try again.';
+      throw 'A apărut o eroare neașteptată. Încearcă din nou.';
     }
   }
 
@@ -61,7 +61,7 @@ class AuthService {
     } on FirebaseAuthException catch (e) {
       throw _handleAuthException(e);
     } catch (e) {
-      throw 'An unexpected error occurred. Please try again.';
+      throw 'A apărut o eroare neașteptată. Încearcă din nou.';
     }
   }
 
@@ -70,7 +70,7 @@ class AuthService {
     try {
       await _auth.signOut();
     } catch (e) {
-      throw 'Failed to sign out. Please try again.';
+      throw 'Deconectarea nu a reușit. Încearcă din nou.';
     }
   }
 
@@ -82,7 +82,7 @@ class AuthService {
     } on FirebaseAuthException catch (e) {
       throw _handleAuthException(e);
     } catch (e) {
-      throw 'Failed to send reset email. Please try again.';
+      throw 'E-mailul de resetare nu a putut fi trimis. Încearcă din nou.';
     }
   }
 
@@ -95,7 +95,7 @@ class AuthService {
         await user.sendEmailVerification();
       }
     } catch (e) {
-      throw 'Failed to send verification email. Please try again.';
+      throw 'E-mailul de verificare nu a putut fi trimis. Încearcă din nou.';
     }
   }
 
@@ -120,7 +120,7 @@ class AuthService {
     } on FirebaseAuthException catch (e) {
       throw _handleAuthException(e);
     } catch (e) {
-      throw 'Failed to delete account. Please try again.';
+      throw 'Contul nu a putut fi șters. Încearcă din nou.';
     }
   }
 
@@ -132,7 +132,7 @@ class AuthService {
     } on FirebaseAuthException catch (e) {
       throw _handleAuthException(e);
     } catch (e) {
-      throw 'Failed to update password. Please try again.';
+      throw 'Parola nu a putut fi schimbată. Încearcă din nou.';
     }
   }
 
@@ -142,7 +142,7 @@ class AuthService {
     try {
       final user = _auth.currentUser;
       if (user == null || user.email == null) {
-        throw 'No user is currently signed in.';
+        throw 'Niciun utilizator nu este autentificat.';
       }
 
       // Create credential with current email and provided password
@@ -156,7 +156,7 @@ class AuthService {
     } on FirebaseAuthException catch (e) {
       throw _handleAuthException(e);
     } catch (e) {
-      throw 'Failed to re-authenticate. Please try again.';
+      throw 'Reautentificarea nu a reușit. Încearcă din nou.';
     }
   }
 
@@ -165,25 +165,29 @@ class AuthService {
   String _handleAuthException(FirebaseAuthException e) {
     switch (e.code) {
       case 'weak-password':
-        return 'The password is too weak. Please use at least 6 characters.';
+        return 'Parola este prea slabă. Folosește cel puțin 6 caractere.';
       case 'email-already-in-use':
-        return 'An account already exists with this email address.';
+        return 'Există deja un cont cu acest e-mail.';
       case 'invalid-email':
-        return 'The email address is not valid.';
+        return 'Adresa de e-mail nu este validă.';
       case 'user-not-found':
-        return 'No account found with this email address.';
+        return 'Nu există niciun cont cu acest e-mail.';
       case 'wrong-password':
-        return 'Incorrect password. Please try again.';
+        return 'Parolă greșită. Încearcă din nou.';
+      case 'invalid-credential':
+        return 'E-mail sau parolă greșită.';
+      case 'network-request-failed':
+        return 'Nu există conexiune la internet.';
       case 'user-disabled':
-        return 'This account has been disabled.';
+        return 'Acest cont a fost dezactivat.';
       case 'too-many-requests':
-        return 'Too many failed attempts. Please try again later.';
+        return 'Prea multe încercări nereușite. Încearcă mai târziu.';
       case 'operation-not-allowed':
-        return 'Email/password accounts are not enabled.';
+        return 'Conturile cu e-mail și parolă nu sunt activate.';
       case 'requires-recent-login':
-        return 'Please sign out and sign in again to perform this action.';
+        return 'Deconectează-te și autentifică-te din nou pentru această acțiune.';
       default:
-        return e.message ?? 'An error occurred. Please try again.';
+        return 'A apărut o eroare (${e.code}). Încearcă din nou.';
     }
   }
 }

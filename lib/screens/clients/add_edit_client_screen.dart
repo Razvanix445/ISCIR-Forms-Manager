@@ -183,7 +183,7 @@ class _AddEditClientScreenState extends State<AddEditClientScreen> with TickerPr
                 label: 'Prenume',
                 icon: Icons.person_outline,
                 validator: (value) => value?.trim().isEmpty == true
-                    ? 'Prenumele este obligatoriu!' : null,
+                    ? 'Prenumele este obligatoriu' : null,
               ),
             ),
             const SizedBox(width: 16),
@@ -227,7 +227,7 @@ class _AddEditClientScreenState extends State<AddEditClientScreen> with TickerPr
           label: 'Localitate',
           icon: Icons.home_outlined,
           validator: (value) => value?.trim().isEmpty == true
-              ? 'Adresa este obligatorie' : null,
+              ? 'Localitatea este obligatorie' : null,
         ),
         const SizedBox(height: 16),
         _buildModernTextField(
@@ -608,6 +608,14 @@ class _AddEditClientScreenState extends State<AddEditClientScreen> with TickerPr
 
   Future<void> _saveClient() async {
     if (!_formKey.currentState!.validate()) {
+      // the empty fields may be far above the button
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Completează câmpurile obligatorii (marcate cu roșu).'),
+          backgroundColor: Colors.red,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
       return;
     }
 

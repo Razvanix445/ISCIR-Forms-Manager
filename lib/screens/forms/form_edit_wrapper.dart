@@ -18,7 +18,7 @@ class FormEditWrapper extends StatelessWidget {
 
     if (localFormId == null) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Error')),
+        appBar: AppBar(title: const Text('Eroare')),
         body: Center(
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -26,7 +26,7 @@ class FormEditWrapper extends StatelessWidget {
               const Icon(Icons.error_outline, size: 64, color: Colors.red),
               const SizedBox(height: 16),
               Text(
-                'Invalid form ID: $formId',
+                'ID de formular invalid: $formId',
                 textAlign: TextAlign.center,
               ),
             ],
@@ -46,7 +46,7 @@ class FormEditWrapper extends StatelessWidget {
 
         if (snapshot.hasError || !snapshot.hasData) {
           return Scaffold(
-            appBar: AppBar(title: const Text('Error')),
+            appBar: AppBar(title: const Text('Eroare')),
             body: Center(
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -55,13 +55,13 @@ class FormEditWrapper extends StatelessWidget {
                   const SizedBox(height: 16),
                   Text(
                     snapshot.hasError
-                        ? 'Error: ${snapshot.error}'
-                        : 'Form not found or error loading form',
+                        ? 'Eroare: ${snapshot.error}'
+                        : 'Formularul nu a fost găsit',
                     textAlign: TextAlign.center,
                   ),
                   const SizedBox(height: 16),
                   Text(
-                    'Form ID: $formId',
+                    'ID formular: $formId',
                     style: TextStyle(color: Colors.grey),
                   ),
                 ],
@@ -76,7 +76,7 @@ class FormEditWrapper extends StatelessWidget {
 
         if (localClientId == null) {
           return Scaffold(
-            appBar: AppBar(title: const Text('Error')),
+            appBar: AppBar(title: const Text('Eroare')),
             body: Center(
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -84,7 +84,7 @@ class FormEditWrapper extends StatelessWidget {
                   const Icon(Icons.error_outline, size: 64, color: Colors.red),
                   const SizedBox(height: 16),
                   Text(
-                    'Invalid client ID in form: ${form.clientId}',
+                    'ID de client invalid în formular: ${form.clientId}',
                     textAlign: TextAlign.center,
                   ),
                 ],
@@ -104,7 +104,7 @@ class FormEditWrapper extends StatelessWidget {
 
             if (clientSnapshot.hasError || !clientSnapshot.hasData) {
               return Scaffold(
-                appBar: AppBar(title: const Text('Error')),
+                appBar: AppBar(title: const Text('Eroare')),
                 body: Center(
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
@@ -113,13 +113,13 @@ class FormEditWrapper extends StatelessWidget {
                       const SizedBox(height: 16),
                       Text(
                         clientSnapshot.hasError
-                            ? 'Error: ${clientSnapshot.error}'
-                            : 'Client not found or error loading client',
+                            ? 'Eroare: ${clientSnapshot.error}'
+                            : 'Clientul nu a fost găsit',
                         textAlign: TextAlign.center,
                       ),
                       const SizedBox(height: 16),
                       Text(
-                        'Client ID: ${form.clientId}',
+                        'ID client: ${form.clientId}',
                         style: TextStyle(color: Colors.grey),
                       ),
                     ],

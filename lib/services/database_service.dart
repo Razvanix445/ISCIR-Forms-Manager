@@ -1,10 +1,10 @@
-import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:sqflite/sqflite.dart';
 import 'package:path/path.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../models/client.dart';
+import '../models/client_search.dart';
 import '../models/form.dart';
 import 'db_backup_service.dart';
 
@@ -53,7 +53,8 @@ class DatabaseService {
   /// Version 7 - added clients.cif and clients.representative
   /// Version 8 - added the client's apparatus columns (apparatus_*)
   /// Version 9 - apparatus efficiency, pressure, air and feed type
-  static const int _dbVersion = 9;
+  /// Version 10 - deleted_records, so deletions reach the cloud
+  static const int _dbVersion = 10;
 
   static const _apparatusColumnsV9 = [
     'apparatus_efficiency',
@@ -162,6 +163,23 @@ class DatabaseService {
         UNIQUE(form_id, field_name)
       )
     ''');
+
+    await _createDeletedRecords(db);
+  }
+
+  /// Cloud records deleted on this device. `synced = 0` until the upload has
+  /// marked them as deleted in the cloud.
+  Future<void> _createDeletedRecords(DatabaseExecutor db) async {
+    await db.execute('''
+      CREATE TABLE deleted_records (
+        user_id TEXT NOT NULL,
+        kind TEXT NOT NULL,
+        firestore_id TEXT NOT NULL,
+        deleted_at TEXT,
+        synced INTEGER DEFAULT 0,
+        PRIMARY KEY (user_id, kind, firestore_id)
+      )
+    ''');
   }
 
   Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
@@ -229,6 +247,10 @@ class DatabaseService {
         await db.execute("ALTER TABLE clients ADD COLUMN $column TEXT DEFAULT ''");
       }
     }
+
+    if (oldVersion < 10) {
+      await _createDeletedRecords(db);
+    }
   }
 
   /// ============================================
@@ -285,26 +307,146 @@ class DatabaseService {
     final db = await database;
 
     await db.transaction((txn) async {
-      // The field values of this client's forms first (they used to be left
-      // behind as orphan rows), then the forms, then the client.
-      await txn.rawDelete('''
-        DELETE FROM form_data WHERE form_id IN (
-          SELECT id FROM forms WHERE client_id = ? AND user_id = ?
-        )
-      ''', [localId, _currentUserId]);
-
-      await txn.delete(
+      final forms = await txn.query(
         'forms',
+        columns: ['id'],
         where: 'client_id = ? AND user_id = ?',
         whereArgs: [localId, _currentUserId],
       );
+      for (final form in forms) {
+        await _deleteFormRows(txn, form['id'] as int);
+      }
 
+      await _recordDeletion(txn, 'clients', localId);
       await txn.delete(
         'clients',
         where: 'id = ? AND user_id = ?',
         whereArgs: [localId, _currentUserId],
       );
     });
+  }
+
+  /// Remembers that the row about to be deleted exists in the cloud too.
+  Future<void> _recordDeletion(DatabaseExecutor db, String table, int localId) async {
+    final rows = await db.query(
+      table,
+      columns: ['firestore_id'],
+      where: 'id = ? AND user_id = ?',
+      whereArgs: [localId, _currentUserId],
+    );
+    final cloudId = rows.isEmpty ? null : rows.first['firestore_id'] as String?;
+    if (cloudId == null || cloudId.isEmpty) return;
+
+    await db.insert(
+      'deleted_records',
+      {
+        'user_id': _currentUserId,
+        'kind': table,
+        'firestore_id': cloudId,
+        'deleted_at': DateTime.now().toIso8601String(),
+        'synced': 0,
+      },
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+  }
+
+  /// One form and its field values (the field values first).
+  Future<void> _deleteFormRows(DatabaseExecutor db, int formId) async {
+    await _recordDeletion(db, 'forms', formId);
+    final owned = await db.query(
+      'forms',
+      columns: ['id'],
+      where: 'id = ? AND user_id = ?',
+      whereArgs: [formId, _currentUserId],
+    );
+    if (owned.isEmpty) return;
+    await db.delete('form_data', where: 'form_id = ?', whereArgs: [formId]);
+    await db.delete('forms', where: 'id = ?', whereArgs: [formId]);
+  }
+
+  /// ============================================
+  /// DELETIONS AND THE CLOUD
+  /// ============================================
+
+  /// Deletions not yet sent to the cloud: `kind` is 'clients' or 'forms'.
+  Future<List<({String kind, String firestoreId})>> getPendingDeletions() async {
+    if (_currentUserId == null) return [];
+    final db = await database;
+    final rows = await db.query(
+      'deleted_records',
+      where: 'user_id = ? AND synced = 0',
+      whereArgs: [_currentUserId],
+    );
+    return [
+      for (final r in rows) (kind: r['kind'] as String, firestoreId: r['firestore_id'] as String),
+    ];
+  }
+
+  Future<void> markDeletionSynced(String kind, String firestoreId) async {
+    final db = await database;
+    await db.update(
+      'deleted_records',
+      {'synced': 1},
+      where: 'user_id = ? AND kind = ? AND firestore_id = ?',
+      whereArgs: [_currentUserId, kind, firestoreId],
+    );
+  }
+
+  /// Cloud ids deleted on this device; a download must not bring them back.
+  Future<Set<String>> getDeletedIds(String kind) async {
+    if (_currentUserId == null) return {};
+    final db = await database;
+    final rows = await db.query(
+      'deleted_records',
+      where: 'user_id = ? AND kind = ?',
+      whereArgs: [_currentUserId, kind],
+    );
+    return {for (final r in rows) r['firestore_id'] as String};
+  }
+
+  /// Removes local copies of records that another device deleted. A record
+  /// with changes that were never uploaded is kept. Returns the local ids of
+  /// the removed forms (their generated PDFs can be removed too) and the
+  /// number of removed clients.
+  Future<({List<int> formIds, int clients})> applyCloudDeletions({
+    Set<String> clientIds = const {},
+    Set<String> formIds = const {},
+  }) async {
+    if (_currentUserId == null) return (formIds: <int>[], clients: 0);
+    final db = await database;
+    final removedForms = <int>[];
+    var removedClients = 0;
+
+    await db.transaction((txn) async {
+      Future<void> removeForm(int id) async {
+        await txn.delete('form_data', where: 'form_id = ?', whereArgs: [id]);
+        await txn.delete('forms', where: 'id = ?', whereArgs: [id]);
+        removedForms.add(id);
+      }
+
+      final forms = await txn.query('forms',
+          columns: ['id', 'firestore_id'], where: 'user_id = ? AND needs_sync = 0', whereArgs: [_currentUserId]);
+      for (final f in forms) {
+        if (formIds.contains(f['firestore_id'])) await removeForm(f['id'] as int);
+      }
+
+      final clients = await txn.query('clients',
+          columns: ['id', 'firestore_id'], where: 'user_id = ? AND needs_sync = 0', whereArgs: [_currentUserId]);
+      for (final c in clients) {
+        if (!clientIds.contains(c['firestore_id'])) continue;
+        final id = c['id'] as int;
+        final own = await txn.query('forms',
+            columns: ['id', 'needs_sync'], where: 'client_id = ? AND user_id = ?', whereArgs: [id, _currentUserId]);
+        if (own.any((f) => f['needs_sync'] == 1)) continue;
+        for (final f in own) {
+          await removeForm(f['id'] as int);
+        }
+        await txn.delete('clients', where: 'id = ?', whereArgs: [id]);
+        removedClients++;
+      }
+    });
+
+    return (formIds: removedForms, clients: removedClients);
   }
 
   Future<Client?> getClient(int localId) async {
@@ -335,6 +477,21 @@ class DatabaseService {
     return results.map((map) => Client.fromMap(map)).toList();
   }
 
+  /// All clients, the most recently changed first.
+  Future<List<Client>> getClientsByUpdate() async {
+    if (_currentUserId == null) return [];
+
+    final db = await database;
+    final results = await db.query(
+      'clients',
+      where: 'user_id = ?',
+      whereArgs: [_currentUserId],
+      orderBy: 'updated_at DESC, id DESC',
+    );
+
+    return results.map((map) => Client.fromMap(map)).toList();
+  }
+
   Future<List<Client>> getRecentClients({int limit = 15}) async {
     if (_currentUserId == null) return [];
 
@@ -351,46 +508,8 @@ class DatabaseService {
   }
 
   Future<List<Client>> searchClients(String query) async {
-    if (_currentUserId == null) return [];
-
-    final db = await database;
-    final searchTerm = '%$query%';
-
-    final results = await db.query(
-      'clients',
-      where: '''
-        user_id = ? AND (
-          first_name LIKE ? OR 
-          last_name LIKE ? OR 
-          email LIKE ? OR 
-          phone LIKE ? OR 
-          address LIKE ? OR
-          holder LIKE ? OR
-          cif LIKE ? OR
-          representative LIKE ? OR
-          apparatus_manufacturer LIKE ? OR
-          apparatus_model LIKE ? OR
-          apparatus_serial LIKE ?
-        )
-      ''',
-      whereArgs: [
-        _currentUserId,
-        searchTerm,
-        searchTerm,
-        searchTerm,
-        searchTerm,
-        searchTerm,
-        searchTerm,
-        searchTerm,
-        searchTerm,
-        searchTerm,
-        searchTerm,
-        searchTerm,
-      ],
-      orderBy: 'first_name ASC, last_name ASC',
-    );
-
-    return results.map((map) => Client.fromMap(map)).toList();
+    final all = await getAllClients();
+    return all.where((c) => clientMatches(c, query)).toList();
   }
 
   Future<void> updateClientFirestoreId(int localId, String firestoreId) async {
@@ -460,20 +579,28 @@ class DatabaseService {
     }
 
     final db = await database;
+    await db.transaction((txn) => _deleteFormRows(txn, formId));
+  }
 
-    // Delete form data first
-    await db.delete(
-      'form_data',
-      where: 'form_id = ?',
-      whereArgs: [formId],
-    );
+  /// Every form of the user with its field values (for the Excel register).
+  Future<List<ISCIRForm>> getAllForms() async {
+    if (_currentUserId == null) return [];
+    final db = await database;
+    final rows = await db.query('forms', columns: ['id'], where: 'user_id = ?', whereArgs: [_currentUserId]);
+    final forms = <ISCIRForm>[];
+    for (final row in rows) {
+      final form = await getForm(row['id'] as int);
+      if (form != null) forms.add(form);
+    }
+    return forms;
+  }
 
-    // Delete the form
-    await db.delete(
-      'forms',
-      where: 'id = ? AND user_id = ?',
-      whereArgs: [formId, _currentUserId],
-    );
+  /// Gives a record its cloud id before it is written there, so that a retry
+  /// after a lost connection overwrites the same document.
+  Future<void> reserveFirestoreId(String table, int localId, String firestoreId) async {
+    final db = await database;
+    await db.update(table, {'firestore_id': firestoreId},
+        where: 'id = ? AND user_id = ?', whereArgs: [localId, _currentUserId]);
   }
 
   Future<ISCIRForm?> getForm(int formId) async {

@@ -6,9 +6,8 @@ import '../../providers/client_provider.dart';
 import '../../providers/form_provider.dart';
 import '../../models/client.dart';
 import '../../models/form.dart';
-import '../../services/firestore_service.dart';
-import '../../services/pdf_generation_service.dart';
 import 'generated_documents_section.dart';
+import '../widgets/progress_dialog.dart';
 import '../pdf/pdf_export_screen.dart';
 import 'add_edit_client_screen.dart';
 
@@ -277,6 +276,7 @@ class _ClientDetailScreenState extends State<ClientDetailScreen> with TickerProv
                   const SizedBox(height: 24),
 
                   Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Expanded(
                         child:
@@ -318,6 +318,16 @@ class _ClientDetailScreenState extends State<ClientDetailScreen> with TickerProv
                                       .where((s) => s.trim().isNotEmpty)
                                       .join(' ')),
                               _buildInfoItem(Icons.tag, 'Serie / An fabricație', client.apparatusSerial),
+                              for (final (icon, label, value) in [
+                                (Icons.category, 'Tip', client.apparatusType),
+                                (Icons.power, 'Putere (kW)', client.apparatusPower),
+                                (Icons.local_gas_station, 'Tip combustibil', client.apparatusFuel),
+                                (Icons.percent, 'Randament (%)', client.apparatusEfficiency),
+                                (Icons.speed, 'Presiune nominală (bar)', client.apparatusPressure),
+                                (Icons.air, 'Cu aer', client.apparatusAir),
+                                (Icons.settings, 'Cu alimentare', client.apparatusFeed),
+                              ])
+                                if (value.trim().isNotEmpty) _buildInfoItem(icon, label, value),
                             ],
                         ),
                       )
@@ -743,45 +753,9 @@ class _ClientDetailScreenState extends State<ClientDetailScreen> with TickerProv
   }
 
   Future<void> _createNewForm(Client client, FormType formType) async {
+    VoidCallback? close;
     try {
-      showDialog(
-        context: context,
-        barrierDismissible: false,
-        builder: (context) => Center(
-          child: Container(
-            padding: const EdgeInsets.all(24),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(20),
-              boxShadow: [
-                BoxShadow(
-                  color: Theme.of(context).colorScheme.primary.withOpacity(0.1),
-                  blurRadius: 20,
-                  offset: const Offset(0, 10),
-                ),
-              ],
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                CircularProgressIndicator(
-                  valueColor: AlwaysStoppedAnimation<Color>(
-                    Theme.of(context).colorScheme.primary,
-                  ),
-                ),
-                const SizedBox(height: 16),
-                const Text(
-                  'Se creează formularul...',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
+      close = showProgressDialog(context, 'Se creează formularul...');
 
       final success = await context.read<FormProvider>().createForm(
         clientId: client.id!,
@@ -790,7 +764,7 @@ class _ClientDetailScreenState extends State<ClientDetailScreen> with TickerProv
         reportDate: DateTime.now(),
       );
 
-      if (mounted) Navigator.pop(context);
+      close();
 
       if (mounted) {
         if (!success) {
@@ -806,7 +780,7 @@ class _ClientDetailScreenState extends State<ClientDetailScreen> with TickerProv
         }
       }
     } catch (e) {
-      if (mounted) Navigator.pop(context);
+      close?.call();
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -1089,46 +1063,8 @@ class ModernFormListTile extends StatelessWidget {
 
   Future<void> _generatePdf(BuildContext context) async {
     try {
-      showDialog(
-        context: context,
-        barrierDismissible: false,
-        builder: (context) => Center(
-          child: Container(
-            padding: const EdgeInsets.all(24),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(20),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.orange.withOpacity(0.1),
-                  blurRadius: 20,
-                  offset: const Offset(0, 10),
-                ),
-              ],
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                CircularProgressIndicator(
-                  valueColor: AlwaysStoppedAnimation<Color>(Colors.orange),
-                ),
-                const SizedBox(height: 16),
-                const Text(
-                  'Se generează PDF-ul...',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w500,
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-
       final client = context.read<ClientProvider>().getClientById(form.clientId);
       if (client == null) {
-        Navigator.pop(context);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: const Text('❌ Client negăsit!'),
@@ -1162,8 +1098,6 @@ class ModernFormListTile extends StatelessWidget {
 
       print('DEBUG: Form data after adding client: ${completeFormData.keys.length} fields');
 
-      Navigator.pop(context);
-
       Navigator.of(context).push(
         MaterialPageRoute(
           builder: (context) => PdfExportScreen(
@@ -1176,8 +1110,6 @@ class ModernFormListTile extends StatelessWidget {
       );
 
     } catch (e) {
-      if (Navigator.canPop(context)) Navigator.pop(context);
-
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('❌ Eroare la generarea PDF: $e'),
@@ -1209,7 +1141,8 @@ class ModernFormListTile extends StatelessWidget {
           ],
         ),
         content: Text(
-          'Ești sigur că vrei să ștergi "${form.formType.code} - ${form.reportNumber}"?\n\nAceastă acțiune este ireversibilă.',
+          'Ștergi ${form.formType.description} nr. ${form.reportNumber}?\n\n'
+          'Nu mai poate fi recuperat din aplicație. Din cloud dispare la următoarea încărcare.',
         ),
         actions: [
           TextButton(

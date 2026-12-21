@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:iscir_forms_app/screens/forms/form_edit_wrapper.dart';
 import 'package:provider/provider.dart';
 import 'package:go_router/go_router.dart';
@@ -72,7 +73,10 @@ class _AppWithRouterState extends State<AppWithRouter> {
   @override
   Widget build(BuildContext context) {
     return MaterialApp.router(
-      title: 'ISCIR Forms',
+      title: 'Formulare ISCIR',
+      locale: const Locale('ro'),
+      supportedLocales: const [Locale('ro')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
       theme: ThemeData(
         useMaterial3: true,
         colorScheme: ColorScheme.fromSeed(
@@ -89,6 +93,7 @@ class _AppWithRouterState extends State<AppWithRouter> {
   GoRouter _createRouter(MyAuthProvider authProvider) {
     return GoRouter(
       initialLocation: '/clients',
+      observers: [_UnfocusOnPush()],
       redirect: (context, state) {
         final isLoggedIn = authProvider.isAuthenticated;
         final isLoggingIn = state.matchedLocation == '/login' ||
@@ -128,13 +133,21 @@ class _AppWithRouterState extends State<AppWithRouter> {
         GoRoute(
           path: '/clients/:clientId/forms/:formId/edit',
           builder: (context, state) {
-            final clientId = state.pathParameters['clientId']!;
             final formId = state.pathParameters['formId']!;
             return FormEditWrapper(formId: formId,);
           },
         ),
       ],
     );
+  }
+}
+
+/// Drops the text focus whenever a screen or dialog opens, so the keyboard
+/// does not come back by itself when it closes.
+class _UnfocusOnPush extends NavigatorObserver {
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) {
+    FocusManager.instance.primaryFocus?.unfocus();
   }
 }
 
