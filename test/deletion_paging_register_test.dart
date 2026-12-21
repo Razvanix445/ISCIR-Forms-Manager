@@ -224,7 +224,7 @@ void main() {
   });
 
   test('the contract does not repeat "str." before the street', () {
-    String street(String typed) => ServiceDocuments.contractValues(
+    String street(String typed) => ServiceDocuments.contractPrintValues(
           _form(1, FormType.service, '1'),
           _client('Ana', street: typed),
           const {},

@@ -50,8 +50,7 @@ class ServiceDocuments {
       'data': date(form, d),
       'beneficiar_nume': f('beneficiar_nume'),
       'beneficiar_localitate': f('beneficiar_localitate'),
-      // the paper already prints "str." in front of the line
-      'strada': f('strada').replaceFirst(RegExp(r'^(strada|str\.|str )\s*', caseSensitive: false), ''),
+      'strada': f('strada'),
       'nr': f('nr'),
       'bloc': f('bloc'),
       'apartament': f('apartament'),
@@ -80,10 +79,18 @@ class ServiceDocuments {
 
   static String _fileSafe(String s) => s.replaceAll(RegExp(r'[^A-Za-z0-9ăâîșțĂÂÎȘȚ_-]+'), '_');
 
+  /// What gets printed: the paper already has "str." in front of the line.
+  /// The form keeps the street as typed.
+  static Map<String, String> contractPrintValues(ISCIRForm form, Client client, Map<String, dynamic> d) {
+    final values = contractValues(form, client, d);
+    values['strada'] = values['strada']!.replaceFirst(RegExp(r'^(strada|str\.|str )\s*', caseSensitive: false), '');
+    return values;
+  }
+
   static Future<ExportDocument> contract(ISCIRForm form, Client client, Map<String, dynamic> d) async {
     final bytes = await TemplatePdf.renderSinglePage(
       'contract_servicii',
-      values: contractValues(form, client, d),
+      values: contractPrintValues(form, client, d),
       images: beneficiarySignature(d),
     );
     return ExportDocument(
