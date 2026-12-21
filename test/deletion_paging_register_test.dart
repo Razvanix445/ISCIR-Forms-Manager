@@ -121,6 +121,18 @@ void main() {
     });
   });
 
+  test('saving unchanged values does not flag an uploaded form again', () async {
+    final c = await svc.createClient(_client('Ana'), firestoreId: 'c1');
+    final f = await svc.createForm(_form(c, FormType.raportIscir, '1'), firestoreId: 'f1');
+    await svc.saveFormData(f, {'a': '1'}, markNeedsSync: false);
+    Future<Object?> flag() async => (await db.query('forms', where: 'id = ?', whereArgs: [f])).single['needs_sync'];
+
+    await svc.saveFormData(f, {'a': '1'});
+    expect(await flag(), 0);
+    await svc.saveFormData(f, {'a': '2'});
+    expect(await flag(), 1);
+  });
+
   group('search', () {
     final c = _client('Ștefan', street: 'Str. Fabricii 10', locality: 'Brașov');
     test('finds the street', () => expect(clientMatches(c, 'fabricii'), isTrue));

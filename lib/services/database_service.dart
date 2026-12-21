@@ -707,7 +707,13 @@ class DatabaseService {
     final db = await database;
 
     await db.transaction((txn) async {
-      for (var entry in formData.entries) {
+      // Opening a form and leaving it saves the same values again; that must
+      // not flag it as changed.
+      final rows = await txn.query('form_data', where: 'form_id = ?', whereArgs: [formId]);
+      final stored = {for (final r in rows) r['field_name']: r['field_value']};
+      final changed = formData.entries.where((e) => stored[e.key] != e.value.toString()).toList();
+
+      for (var entry in changed) {
         await txn.insert(
           'form_data',
           {
@@ -719,7 +725,7 @@ class DatabaseService {
         );
       }
 
-      if (markNeedsSync && formData.isNotEmpty) {
+      if (markNeedsSync && changed.isNotEmpty) {
         await _markFormEdited(txn, formId);
       }
     });

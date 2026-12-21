@@ -167,13 +167,14 @@ class FormProvider with ChangeNotifier {
         final mergedFormData = Map<String, dynamic>.from(_forms[index].formData);
         mergedFormData.addAll(formData);
 
+        final numberChanged = newReportNumber != null && newReportNumber != _forms[index].reportNumber;
         _forms[index] = _forms[index].copyWith(
           formData: mergedFormData,
           reportNumber: newReportNumber,
           updatedAt: DateTime.now(),
         );
 
-        if (newReportNumber != null) {
+        if (numberChanged) {
           await SyncService.instance.updateForm(_forms[index]);
         }
 
