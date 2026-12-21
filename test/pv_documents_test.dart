@@ -49,11 +49,13 @@ void main() {
     expect(v.containsKey('total_pret'), isFalse);
   });
 
-  test('saved values win over client data', () {
-    final v = PvDocuments.values(_form(), _client(), {'nume': 'Altcineva', 'marca': '', 'report_no': '9', 'data': '01.01.2027'});
-    expect(v['nume'], 'Altcineva');
-    expect(v['marca'], '');
+  test('client data wins; an old PV only fills what the client lacks', () {
+    final old = {'nume': 'Altcineva', 'marca': 'Veche', 'report_no': '9', 'data': '01.01.2027'};
+    final v = PvDocuments.values(_form(), _client(), old);
+    expect(v['nume'], PvDocuments.clientDefaults(_client())['nume']);
     expect(v['nr_data'], '9 / 01.01.2027');
+    final bare = _client().copyWith(apparatusManufacturer: '');
+    expect(PvDocuments.values(_form(), bare, old)['marca'], 'Veche');
   });
 
   group('deviz', () {

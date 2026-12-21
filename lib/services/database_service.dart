@@ -266,6 +266,41 @@ class DatabaseService {
         await db.execute("ALTER TABLE clients ADD COLUMN $column TEXT DEFAULT ''");
       }
       await _copyContractDataToClients(db);
+      await _copyPvDataToClients(db);
+    }
+  }
+
+  /// Same for the phone and apparatus typed in older PVs.
+  Future<void> _copyPvDataToClients(Database db) async {
+    const fields = {
+      'telefon': 'phone',
+      'marca': 'apparatus_manufacturer',
+      'model': 'apparatus_model',
+      'serie': 'apparatus_serial',
+    };
+    final reports = await db.rawQuery('SELECT DISTINCT f.id, f.client_id, f.updated_at FROM forms f '
+        "JOIN form_data d ON d.form_id = f.id WHERE d.field_name = 'locatia' ORDER BY f.updated_at DESC");
+    for (final report in reports) {
+      await _fillClient(db, report, fields);
+    }
+  }
+
+  /// Copies the values of one saved form to its client, only where it is empty.
+  Future<void> _fillClient(Database db, Map<String, Object?> form, Map<String, String> fields) async {
+    final clients = await db.query('clients', where: 'id = ?', whereArgs: [form['client_id']]);
+    if (clients.isEmpty) return;
+    final rows = await db.query('form_data', where: 'form_id = ?', whereArgs: [form['id']]);
+    final data = {for (final r in rows) r['field_name']: (r['field_value'] ?? '').toString().trim()};
+    final changes = <String, Object?>{};
+    for (final field in fields.entries) {
+      final value = data[field.key] ?? '';
+      if (value.isNotEmpty && (clients.single[field.value] ?? '').toString().trim().isEmpty) {
+        changes[field.value] = value;
+      }
+    }
+    if (changes.isNotEmpty) {
+      changes['needs_sync'] = 1;
+      await db.update('clients', changes, where: 'id = ?', whereArgs: [form['client_id']]);
     }
   }
 
@@ -287,21 +322,7 @@ class DatabaseService {
     final contracts = await db.rawQuery('SELECT DISTINCT f.id, f.client_id, f.updated_at FROM forms f '
         "JOIN form_data d ON d.form_id = f.id WHERE d.field_name = 'beneficiar_nume' ORDER BY f.updated_at DESC");
     for (final contract in contracts) {
-      final clients = await db.query('clients', where: 'id = ?', whereArgs: [contract['client_id']]);
-      if (clients.isEmpty) continue;
-      final rows = await db.query('form_data', where: 'form_id = ?', whereArgs: [contract['id']]);
-      final data = {for (final r in rows) r['field_name']: (r['field_value'] ?? '').toString().trim()};
-      final changes = <String, Object?>{};
-      for (final field in fields.entries) {
-        final value = data[field.key] ?? '';
-        if (value.isNotEmpty && (clients.single[field.value] ?? '').toString().trim().isEmpty) {
-          changes[field.value] = value;
-        }
-      }
-      if (changes.isNotEmpty) {
-        changes['needs_sync'] = 1;
-        await db.update('clients', changes, where: 'id = ?', whereArgs: [contract['client_id']]);
-      }
+      await _fillClient(db, contract, fields);
     }
   }
 

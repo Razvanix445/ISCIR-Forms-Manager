@@ -18,7 +18,7 @@ class PvDocuments {
 
   static String number(ISCIRForm form, Map<String, dynamic> d) => ServiceDocuments.number(form, d);
 
-  /// Values a new PV starts with, taken from the client.
+  /// Beneficiary and apparatus always come from the client.
   static Map<String, String> clientDefaults(Client c) => {
         'nume': c.holder.trim().isNotEmpty ? c.holder.trim() : c.name,
         'locatia': [c.address, c.fullStreet].where((p) => p.trim().isNotEmpty).map((p) => p.trim()).join(', '),
@@ -37,8 +37,9 @@ class PvDocuments {
   }
 
   static Map<String, String> values(ISCIRForm form, Client client, Map<String, dynamic> d) {
-    final defaults = clientDefaults(client);
-    String f(String key) => ServiceDocuments.pick(d, key, defaults[key] ?? '');
+    final own = clientDefaults(client);
+    // what an older PV had typed only fills what the client lacks
+    String f(String key) => own[key]!.isNotEmpty ? own[key]! : _text(d, key);
 
     final v = <String, String>{
       'nr_data': '${number(form, d)} / ${ServiceDocuments.date(form, d)}',
