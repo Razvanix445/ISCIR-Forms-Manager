@@ -45,12 +45,28 @@ class FirestoreService {
     ));
   }
 
+  /// Reads a whole collection in pages of 50, each with its own time limit,
+  /// so a large account is not cut off by one limit on the whole download.
+  Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>> _fetchAll(
+      CollectionReference<Map<String, dynamic>> collection) async {
+    final docs = <QueryDocumentSnapshot<Map<String, dynamic>>>[];
+    QueryDocumentSnapshot<Map<String, dynamic>>? last;
+    while (true) {
+      var query = collection.orderBy(FieldPath.documentId).limit(50);
+      if (last != null) query = query.startAfterDocument(last);
+      final page = await _wait(query.get(const GetOptions(source: Source.server)));
+      docs.addAll(page.docs);
+      if (page.docs.length < 50) return docs;
+      last = page.docs.last;
+    }
+  }
+
   /// All clients in the cloud, split into live ones and deleted ids.
   Future<({List<Client> live, Set<String> deleted})> fetchClients() async {
-    final snapshot = await _wait(_clientsCollection.get(const GetOptions(source: Source.server)));
+    final docs = await _fetchAll(_clientsCollection);
     final live = <Client>[];
     final deleted = <String>{};
-    for (final doc in snapshot.docs) {
+    for (final doc in docs) {
       final data = doc.data();
       if (data['deleted'] == true) {
         deleted.add(doc.id);
@@ -63,10 +79,10 @@ class FirestoreService {
   }
 
   Future<({List<ISCIRForm> live, Set<String> deleted})> fetchForms() async {
-    final snapshot = await _wait(_formsCollection.get(const GetOptions(source: Source.server)));
+    final docs = await _fetchAll(_formsCollection);
     final live = <ISCIRForm>[];
     final deleted = <String>{};
-    for (final doc in snapshot.docs) {
+    for (final doc in docs) {
       final data = doc.data();
       if (data['deleted'] == true) {
         deleted.add(doc.id);
