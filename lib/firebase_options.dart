@@ -52,7 +52,7 @@ class DefaultFirebaseOptions {
 
   static const FirebaseOptions android = FirebaseOptions(
     apiKey: 'AIzaSyAOmKLwENPgj7G8hKP6XTz7Pz9N2Rypf5I',
-    appId: '1:214033176425:android:a4fe3250ea030243ac4ff8',
+    appId: '1:214033176425:android:e939e2270522d314ac4ff8',
     messagingSenderId: '214033176425',
     projectId: 'iscir-forms-auth',
     storageBucket: 'iscir-forms-auth.firebasestorage.app',
