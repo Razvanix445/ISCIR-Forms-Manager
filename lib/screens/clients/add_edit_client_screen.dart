@@ -180,7 +180,7 @@ class _AddEditClientScreenState extends State<AddEditClientScreen> with TickerPr
             Expanded(
               child: _buildModernTextField(
                 controller: _firstNameController,
-                label: 'Prenume',
+                label: 'Prenume *',
                 icon: Icons.person_outline,
                 validator: (value) => value?.trim().isEmpty == true
                     ? 'Prenumele este obligatoriu' : null,
@@ -190,7 +190,7 @@ class _AddEditClientScreenState extends State<AddEditClientScreen> with TickerPr
             Expanded(
               child: _buildModernTextField(
                 controller: _lastNameController,
-                label: 'Nume',
+                label: 'Nume *',
                 icon: Icons.person_outline,
                 validator: (value) => value?.trim().isEmpty == true
                     ? 'Numele este obligatoriu' : null,
@@ -224,7 +224,7 @@ class _AddEditClientScreenState extends State<AddEditClientScreen> with TickerPr
       children: [
         _buildModernTextField(
           controller: _addressController,
-          label: 'Localitate',
+          label: 'Localitate *',
           icon: Icons.home_outlined,
           validator: (value) => value?.trim().isEmpty == true
               ? 'Localitatea este obligatorie' : null,
@@ -353,7 +353,7 @@ class _AddEditClientScreenState extends State<AddEditClientScreen> with TickerPr
       children: [
         _buildModernTextField(
           controller: _installationLocationController,
-          label: 'Loc de Amplasare Aparat',
+          label: 'Loc de Amplasare Aparat *',
           icon: Icons.place_outlined,
           validator: (value) => value?.trim().isEmpty == true
               ? 'Locul de Amplasare Aparat este obligatoriu' : null,
@@ -361,7 +361,7 @@ class _AddEditClientScreenState extends State<AddEditClientScreen> with TickerPr
         const SizedBox(height: 16),
         _buildModernTextField(
           controller: _holderController,
-          label: 'Deținător',
+          label: 'Deținător *',
           icon: Icons.business_outlined,
           validator: (value) => value?.trim().isEmpty == true
               ? 'Deținătorul este obligatoriu' : null,
@@ -607,11 +607,17 @@ class _AddEditClientScreenState extends State<AddEditClientScreen> with TickerPr
   }
 
   Future<void> _saveClient() async {
-    if (!_formKey.currentState!.validate()) {
+    final invalid = _formKey.currentState!.validateGranularly();
+    if (invalid.isNotEmpty) {
       // the empty fields may be far above the button
+      Scrollable.ensureVisible(
+        invalid.first.context,
+        alignment: 0.2,
+        duration: const Duration(milliseconds: 300),
+      );
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Completează câmpurile obligatorii (marcate cu roșu).'),
+          content: Text('Completează câmpurile obligatorii (marcate cu *).'),
           backgroundColor: Colors.red,
           behavior: SnackBarBehavior.floating,
         ),

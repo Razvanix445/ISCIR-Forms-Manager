@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:connectivity_plus/connectivity_plus.dart';
+import 'package:flutter/foundation.dart' show debugPrint;
 import 'database_service.dart';
 import 'firestore_service.dart';
 import 'generated_documents_service.dart';
@@ -69,7 +70,17 @@ class SyncService {
     final localId = int.tryParse(clientId);
     if (localId == null) return false;
 
+    final forms = await DatabaseService.instance.getFormsByClientId(localId);
     await DatabaseService.instance.deleteClient(localId);
+    // the client's generated PDFs must not stay on the device
+    for (final form in forms) {
+      if (form.id == null) continue;
+      try {
+        await GeneratedDocumentsService.instance.deleteForForm('${form.id}');
+      } catch (e) {
+        debugPrint('Could not remove the PDFs of form ${form.id}: $e');
+      }
+    }
     return true;
   }
 
