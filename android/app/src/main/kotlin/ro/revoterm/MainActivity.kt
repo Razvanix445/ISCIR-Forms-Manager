@@ -1,4 +1,4 @@
-package com.example.iscir_forms_app
+package ro.revoterm
 
 import io.flutter.embedding.android.FlutterActivity
 

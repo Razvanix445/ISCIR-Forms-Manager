@@ -1,0 +1,4 @@
+storePassword=<parola keystore>
+keyPassword=<parola cheii>
+keyAlias=upload
+storeFile=C:/Users/razva/revoterm-upload-key.jks
