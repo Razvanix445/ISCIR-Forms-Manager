@@ -54,7 +54,10 @@ class DatabaseService {
   /// Version 8 - added the client's apparatus columns (apparatus_*)
   /// Version 9 - apparatus efficiency, pressure, air and feed type
   /// Version 10 - deleted_records, so deletions reach the cloud
-  static const int _dbVersion = 10;
+  /// Version 11 - address parts and ID card data on the client
+  static const int _dbVersion = 11;
+
+  static const _contractColumns = ['county', 'street_number', 'block', 'apartment', 'id_series', 'id_number'];
 
   static const _apparatusColumnsV9 = [
     'apparatus_efficiency',
@@ -130,7 +133,13 @@ class DatabaseService {
         apparatus_efficiency TEXT DEFAULT '',
         apparatus_pressure TEXT DEFAULT '',
         apparatus_air TEXT DEFAULT '',
-        apparatus_feed TEXT DEFAULT ''
+        apparatus_feed TEXT DEFAULT '',
+        county TEXT DEFAULT '',
+        street_number TEXT DEFAULT '',
+        block TEXT DEFAULT '',
+        apartment TEXT DEFAULT '',
+        id_series TEXT DEFAULT '',
+        id_number TEXT DEFAULT ''
       )
     ''');
 
@@ -250,6 +259,49 @@ class DatabaseService {
 
     if (oldVersion < 10) {
       await _createDeletedRecords(db);
+    }
+
+    if (oldVersion < 11) {
+      for (final column in _contractColumns) {
+        await db.execute("ALTER TABLE clients ADD COLUMN $column TEXT DEFAULT ''");
+      }
+      await _copyContractDataToClients(db);
+    }
+  }
+
+  /// The beneficiary data used to be typed in each service contract. Copies it
+  /// to the client (newest contract first), filling only empty values.
+  Future<void> _copyContractDataToClients(Database db) async {
+    const fields = {
+      'beneficiar_localitate': 'address',
+      'strada': 'street',
+      'judet': 'county',
+      'nr': 'street_number',
+      'bloc': 'block',
+      'apartament': 'apartment',
+      'buletin_seria': 'id_series',
+      'buletin_numar': 'id_number',
+      'cif': 'cif',
+      'reprezentant': 'representative',
+    };
+    final contracts = await db.rawQuery('SELECT DISTINCT f.id, f.client_id, f.updated_at FROM forms f '
+        "JOIN form_data d ON d.form_id = f.id WHERE d.field_name = 'beneficiar_nume' ORDER BY f.updated_at DESC");
+    for (final contract in contracts) {
+      final clients = await db.query('clients', where: 'id = ?', whereArgs: [contract['client_id']]);
+      if (clients.isEmpty) continue;
+      final rows = await db.query('form_data', where: 'form_id = ?', whereArgs: [contract['id']]);
+      final data = {for (final r in rows) r['field_name']: (r['field_value'] ?? '').toString().trim()};
+      final changes = <String, Object?>{};
+      for (final field in fields.entries) {
+        final value = data[field.key] ?? '';
+        if (value.isNotEmpty && (clients.single[field.value] ?? '').toString().trim().isEmpty) {
+          changes[field.value] = value;
+        }
+      }
+      if (changes.isNotEmpty) {
+        changes['needs_sync'] = 1;
+        await db.update('clients', changes, where: 'id = ?', whereArgs: [contract['client_id']]);
+      }
     }
   }
 

@@ -21,7 +21,7 @@ class PvDocuments {
   /// Values a new PV starts with, taken from the client.
   static Map<String, String> clientDefaults(Client c) => {
         'nume': c.holder.trim().isNotEmpty ? c.holder.trim() : c.name,
-        'locatia': [c.address, c.street].where((p) => p.trim().isNotEmpty).map((p) => p.trim()).join(', '),
+        'locatia': [c.address, c.fullStreet].where((p) => p.trim().isNotEmpty).map((p) => p.trim()).join(', '),
         'telefon': c.phone.trim(),
         'marca': c.apparatusManufacturer.trim(),
         'model': c.apparatusModel.trim(),

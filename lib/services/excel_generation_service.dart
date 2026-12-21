@@ -245,7 +245,7 @@ class ExcelGenerationService {
     _setCell(sheet, 2, row, localitatea, dataStyle);
 
     /// Column 3: Strada, Nr.
-    final strada = formData['adresa_client'] ?? client.street;
+    final strada = formData['adresa_client'] ?? client.fullStreet;
     _setCell(sheet, 3, row, strada, dataStyle);
 
     /// Column 4: Bl., sc., et., ap.

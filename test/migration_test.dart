@@ -166,9 +166,9 @@ void main() {
     });
 
     test('schema is upgraded to the current version with the new columns', () async {
-      expect(await db.getVersion(), 10);
+      expect(await db.getVersion(), 11);
       final cols = await _columns(db, 'clients');
-      expect(cols, containsAll(['cif', 'representative', 'apparatus_manufacturer', 'apparatus_model', 'apparatus_serial', 'apparatus_type', 'apparatus_power', 'apparatus_fuel', 'apparatus_efficiency', 'apparatus_pressure', 'apparatus_air', 'apparatus_feed']));
+      expect(cols, containsAll(['cif', 'representative', 'county', 'street_number', 'block', 'apartment', 'id_series', 'id_number', 'apparatus_manufacturer', 'apparatus_model', 'apparatus_serial', 'apparatus_type', 'apparatus_power', 'apparatus_fuel', 'apparatus_efficiency', 'apparatus_pressure', 'apparatus_air', 'apparatus_feed']));
     });
 
     test('no client, form or form value is lost', () async {
@@ -215,7 +215,7 @@ void main() {
     test('a backup of the v6 file was made BEFORE migrating, with the old data', () async {
       final backups = Directory(p.join(tmp.path, 'backups')).listSync().whereType<File>().toList();
       expect(backups.length, 1);
-      expect(p.basename(backups.single.path), startsWith('iscir_forms_v6_before_v10_'));
+      expect(p.basename(backups.single.path), startsWith('iscir_forms_v6_before_v11_'));
 
       final old = await databaseFactoryFfi.openDatabase(
         backups.single.path,
@@ -235,7 +235,7 @@ void main() {
 
       final again = await DatabaseService.debugOpenAtPath(dbPath);
 
-      expect(await again.getVersion(), 10);
+      expect(await again.getVersion(), 11);
       expect(await _count(again, 'clients'), 3);
       expect(Directory(p.join(tmp.path, 'backups')).listSync().length, 1);
     });
@@ -263,7 +263,7 @@ void main() {
       await _buildOldDb(dbPath, 5);
       final db = await DatabaseService.debugOpenAtPath(dbPath);
 
-      expect(await db.getVersion(), 10);
+      expect(await db.getVersion(), 11);
       expect(await _count(db, 'clients'), 3);
 
       final ion = (await db.query('clients', where: 'first_name = ?', whereArgs: ['Ion'])).single;
@@ -278,15 +278,37 @@ void main() {
       expect(form2['needs_sync'], 1);
 
       final backup = Directory(p.join(tmp.path, 'backups')).listSync().single.path;
-      expect(p.basename(backup), startsWith('iscir_forms_v5_before_v10_'));
+      expect(p.basename(backup), startsWith('iscir_forms_v5_before_v11_'));
     });
+  });
+
+  test('upgrading copies the data typed in an old contract to the client', () async {
+    await _buildOldDb(dbPath, 6);
+    final old = await databaseFactoryFfi.openDatabase(dbPath);
+    final form = (await old.query('forms', where: 'report_number = ?', whereArgs: ['41'])).single;
+    for (final e in {'beneficiar_nume': 'X', 'judet': 'Maramureș', 'nr': '12', 'buletin_seria': 'MM', 'strada': 'Alta'}.entries) {
+      await old.insert('form_data', {'form_id': form['id'], 'field_name': e.key, 'field_value': e.value});
+    }
+    final before = (await old.query('clients', where: 'id = ?', whereArgs: [form['client_id']])).single;
+    await old.close();
+
+    final db = await DatabaseService.debugOpenAtPath(dbPath);
+    final after = (await db.query('clients', where: 'id = ?', whereArgs: [form['client_id']])).single;
+
+    expect(after['county'], 'Maramureș');
+    expect(after['street_number'], '12');
+    expect(after['id_series'], 'MM');
+    expect(after['needs_sync'], 1);
+    if ((before['street'] ?? '').toString().isNotEmpty) {
+      expect(after['street'], before['street'], reason: 'values the client has are kept');
+    }
   });
 
   group('fresh install', () {
     test('creates the current schema directly and makes no backup', () async {
       final db = await DatabaseService.debugOpenAtPath(dbPath);
 
-      expect(await db.getVersion(), 10);
+      expect(await db.getVersion(), 11);
       expect(await _columns(db, 'clients'), containsAll(['cif', 'representative']));
       expect(await _count(db, 'clients'), 0);
       expect(Directory(p.join(tmp.path, 'backups')).existsSync(), isFalse);

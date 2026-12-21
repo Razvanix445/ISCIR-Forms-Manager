@@ -26,6 +26,12 @@ class _AddEditClientScreenState extends State<AddEditClientScreen> with TickerPr
   final _holderController = TextEditingController();
   final _cifController = TextEditingController();
   final _representativeController = TextEditingController();
+  final _countyController = TextEditingController();
+  final _streetNumberController = TextEditingController();
+  final _blockController = TextEditingController();
+  final _apartmentController = TextEditingController();
+  final _idSeriesController = TextEditingController();
+  final _idNumberController = TextEditingController();
   final _apparatusManufacturerController = TextEditingController();
   final _apparatusModelController = TextEditingController();
   final _apparatusSerialController = TextEditingController();
@@ -79,6 +85,12 @@ class _AddEditClientScreenState extends State<AddEditClientScreen> with TickerPr
     _holderController.dispose();
     _cifController.dispose();
     _representativeController.dispose();
+    _countyController.dispose();
+    _streetNumberController.dispose();
+    _blockController.dispose();
+    _apartmentController.dispose();
+    _idSeriesController.dispose();
+    _idNumberController.dispose();
     _apparatusManufacturerController.dispose();
     _apparatusModelController.dispose();
     _apparatusSerialController.dispose();
@@ -96,7 +108,14 @@ class _AddEditClientScreenState extends State<AddEditClientScreen> with TickerPr
     _lastNameController.text = client.lastName;
     _emailController.text = client.email;
     _addressController.text = client.address;
-    _streetController.text = client.street;
+    final address = client.addressParts;
+    _streetController.text = address.street;
+    _streetNumberController.text = address.number;
+    _blockController.text = address.block;
+    _apartmentController.text = address.apartment;
+    _countyController.text = client.county;
+    _idSeriesController.text = client.idSeries;
+    _idNumberController.text = client.idNumber;
     _phoneController.text = client.phone;
     _installationLocationController.text = client.installationLocation;
     _holderController.text = client.holder;
@@ -231,9 +250,33 @@ class _AddEditClientScreenState extends State<AddEditClientScreen> with TickerPr
         ),
         const SizedBox(height: 16),
         _buildModernTextField(
+          controller: _countyController,
+          label: 'Județ',
+          icon: Icons.map_outlined,
+        ),
+        const SizedBox(height: 16),
+        _buildModernTextField(
           controller: _streetController,
-          label: 'Adresă',
+          label: 'Strada',
           icon: Icons.streetview,
+        ),
+        const SizedBox(height: 16),
+        _buildModernTextField(
+          controller: _streetNumberController,
+          label: 'Nr.',
+          icon: Icons.numbers,
+        ),
+        const SizedBox(height: 16),
+        _buildModernTextField(
+          controller: _blockController,
+          label: 'Bloc',
+          icon: Icons.apartment,
+        ),
+        const SizedBox(height: 16),
+        _buildModernTextField(
+          controller: _apartmentController,
+          label: 'Apartament',
+          icon: Icons.door_front_door_outlined,
         ),
       ],
     );
@@ -242,7 +285,7 @@ class _AddEditClientScreenState extends State<AddEditClientScreen> with TickerPr
   /// Optional company data (no validators: both fields may stay empty).
   Widget _buildCompanySection() {
     return _buildAnimatedSection(
-      title: 'Date Firmă (opțional)',
+      title: 'Firmă și act de identitate (opțional)',
       icon: Icons.apartment,
       delay: 250,
       children: [
@@ -256,6 +299,18 @@ class _AddEditClientScreenState extends State<AddEditClientScreen> with TickerPr
           controller: _representativeController,
           label: 'Reprezentant',
           icon: Icons.supervisor_account_outlined,
+        ),
+        const SizedBox(height: 16),
+        _buildModernTextField(
+          controller: _idSeriesController,
+          label: 'Buletin - seria',
+          icon: Icons.badge,
+        ),
+        const SizedBox(height: 16),
+        _buildModernTextField(
+          controller: _idNumberController,
+          label: 'Buletin - număr',
+          icon: Icons.badge_outlined,
         ),
       ],
     );
@@ -641,6 +696,12 @@ class _AddEditClientScreenState extends State<AddEditClientScreen> with TickerPr
         holder: _holderController.text.trim(),
         cif: _cifController.text.trim(),
         representative: _representativeController.text.trim(),
+        county: _countyController.text.trim(),
+        streetNumber: _streetNumberController.text.trim(),
+        block: _blockController.text.trim(),
+        apartment: _apartmentController.text.trim(),
+        idSeries: _idSeriesController.text.trim(),
+        idNumber: _idNumberController.text.trim(),
         apparatusManufacturer: _apparatusManufacturerController.text.trim(),
         apparatusModel: _apparatusModelController.text.trim(),
         apparatusSerial: _apparatusSerialController.text.trim(),

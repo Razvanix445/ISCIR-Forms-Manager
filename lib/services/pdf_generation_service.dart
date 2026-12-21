@@ -110,7 +110,7 @@ class SimplePdfGenerationService {
     _addTextOverlay(
         overlays,
         'adresa_client',
-        client.street,
+        client.fullStreet,
         fieldPositions,
         font,
         scaleX,

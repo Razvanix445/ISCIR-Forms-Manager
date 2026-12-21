@@ -33,35 +33,27 @@ class ServiceDocuments {
     return typed.isNotEmpty ? typed : formatDate(form.reportDate);
   }
 
-  /// Values the form screen starts with for a client (never saved yet).
-  static Map<String, String> clientDefaults(Client c) => {
-        'beneficiar_nume': c.holder.trim().isNotEmpty ? c.holder.trim() : c.name,
-        'beneficiar_localitate': c.address.trim(),
-        'strada': c.street.trim(),
-        'cif': c.cif.trim(),
-        'reprezentant': c.representative.trim(),
-      };
-
+  /// The beneficiary is the client. A value missing from the client is taken
+  /// from what an older contract had saved.
   static Map<String, String> contractValues(ISCIRForm form, Client client, Map<String, dynamic> d) {
-    final defaults = clientDefaults(client);
-    String f(String key) => pick(d, key, defaults[key] ?? '');
+    final address = client.addressParts;
+    String own(String key, String value) => value.trim().isNotEmpty ? value.trim() : _text(d, key);
     return {
       'contract_nr': number(form, d),
       'data': date(form, d),
-      'beneficiar_nume': f('beneficiar_nume'),
-      'beneficiar_localitate': f('beneficiar_localitate'),
-      'strada': f('strada'),
-      'nr': f('nr'),
-      'bloc': f('bloc'),
-      'apartament': f('apartament'),
-      'judet': f('judet'),
-      // ID card data is not kept in the app: stays blank on the paper
-      'buletin_seria': f('buletin_seria'),
-      'buletin_numar': f('buletin_numar'),
-      'cif': f('cif'),
-      'reprezentant': f('reprezentant'),
-      'servicii': f('servicii'),
-      'garantie_luni': f('garantie_luni'),
+      'beneficiar_nume': client.holder.trim().isNotEmpty ? client.holder.trim() : client.name,
+      'beneficiar_localitate': own('beneficiar_localitate', client.address),
+      'strada': own('strada', address.street),
+      'nr': own('nr', address.number),
+      'bloc': own('bloc', address.block),
+      'apartament': own('apartament', address.apartment),
+      'judet': own('judet', client.county),
+      'buletin_seria': own('buletin_seria', client.idSeries),
+      'buletin_numar': own('buletin_numar', client.idNumber),
+      'cif': own('cif', client.cif),
+      'reprezentant': own('reprezentant', client.representative),
+      'servicii': _text(d, 'servicii'),
+      'garantie_luni': _text(d, 'garantie_luni'),
     };
   }
 
@@ -119,13 +111,16 @@ class ServiceDocuments {
     );
   }
 
-  /// "tip / model / serie" of the apparatus repaired, from the client's
-  /// apparatus data until the user edits it in the form.
-  static String apparatusDefault(Client c) => VtpDocuments.apparatusLine(c.apparatusFormData);
+  /// "tip / model / serie" of the apparatus repaired: the client's apparatus,
+  /// or what an older contract had typed when the client has none.
+  static String apparatusRepaired(Client c, Map<String, dynamic> d) {
+    final line = VtpDocuments.apparatusLine(c.apparatusFormData);
+    return line.trim().isNotEmpty ? line : _text(d, 'aparat_reparat');
+  }
 
   static Map<String, String> declaratieValues(ISCIRForm form, Client client, Map<String, dynamic> d) => {
         'nr': number(form, d),
-        'aparat': pick(d, 'aparat_reparat', apparatusDefault(client)),
+        'aparat': apparatusRepaired(client, d),
         'locul_data': '${VtpDocuments.issuePlace}, ${date(form, d)}',
         'personal_rsl': VtpDocuments.rslPerson,
       };

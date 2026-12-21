@@ -64,7 +64,7 @@ class VtpDocuments {
       'presiune': _text(d, 'presiune_nominala'),
       'fluid': workingFluid,
       'beneficiar': owner,
-      'adresa': _join([client.address, client.street], ', '),
+      'adresa': _join([client.address, client.fullStreet], ', '),
       'telefon': client.phone.trim(),
     };
   }

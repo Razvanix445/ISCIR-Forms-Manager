@@ -229,9 +229,9 @@ void main() {
           _client('Ana', street: typed),
           const {},
         )['strada']!;
-    expect(street('Str. Fabricii 10'), 'Fabricii 10');
-    expect(street('strada Lungă 2'), 'Lungă 2');
-    expect(street('Strungului 3'), 'Strungului 3');
+    expect(street('Str. Fabricii 10'), 'Fabricii');
+    expect(street('strada Lungă 2'), 'Lungă');
+    expect(street('Strungului 3'), 'Strungului');
   });
 
   test('Romanian counting', () {

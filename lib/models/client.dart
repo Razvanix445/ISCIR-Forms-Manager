@@ -1,3 +1,5 @@
+import 'address.dart';
+
 class Client {
   final String? id;
   final String firstName;
@@ -15,6 +17,15 @@ class Client {
 
   /// Legal representative of the company. Optional, same rules as [cif].
   final String representative;
+
+  /// Parts of the address and ID card data printed on the service contract.
+  /// Optional; [street] holds only the street name when these are filled.
+  final String county;
+  final String streetNumber;
+  final String block;
+  final String apartment;
+  final String idSeries;
+  final String idNumber;
 
   /// The client's apparatus (one per client). All optional; reused by every
   /// report type, and used to pre-fill the VTP report.
@@ -47,6 +58,12 @@ class Client {
     required this.holder,
     this.cif = '',
     this.representative = '',
+    this.county = '',
+    this.streetNumber = '',
+    this.block = '',
+    this.apartment = '',
+    this.idSeries = '',
+    this.idNumber = '',
     this.apparatusManufacturer = '',
     this.apparatusModel = '',
     this.apparatusSerial = '',
@@ -63,6 +80,20 @@ class Client {
   });
 
   String get name => '$firstName $lastName'.trim();
+
+  /// The address parts, split from [street] for clients saved as one line.
+  AddressParts get addressParts {
+    if ([streetNumber, block, apartment].every((v) => v.trim().isEmpty)) return splitAddress(street);
+    return (street: street.trim(), number: streetNumber.trim(), block: block.trim(), apartment: apartment.trim());
+  }
+
+  /// The whole street address on one line.
+  String get fullStreet => [
+        street.trim(),
+        if (streetNumber.trim().isNotEmpty) 'nr. ${streetNumber.trim()}',
+        if (block.trim().isNotEmpty) 'bl. ${block.trim()}',
+        if (apartment.trim().isNotEmpty) 'ap. ${apartment.trim()}',
+      ].where((p) => p.isNotEmpty).join(', ');
 
   bool get hasApparatus => apparatusFormData.isNotEmpty;
 
@@ -99,6 +130,12 @@ class Client {
       'holder': holder,
       'cif': cif,
       'representative': representative,
+      'county': county,
+      'street_number': streetNumber,
+      'block': block,
+      'apartment': apartment,
+      'id_series': idSeries,
+      'id_number': idNumber,
       'apparatus_manufacturer': apparatusManufacturer,
       'apparatus_model': apparatusModel,
       'apparatus_serial': apparatusSerial,
@@ -129,6 +166,12 @@ class Client {
       // old Firestore documents) -> default to empty.
       cif: (map['cif'] ?? '').toString(),
       representative: (map['representative'] ?? '').toString(),
+      county: (map['county'] ?? '').toString(),
+      streetNumber: (map['street_number'] ?? '').toString(),
+      block: (map['block'] ?? '').toString(),
+      apartment: (map['apartment'] ?? '').toString(),
+      idSeries: (map['id_series'] ?? '').toString(),
+      idNumber: (map['id_number'] ?? '').toString(),
       apparatusManufacturer: (map['apparatus_manufacturer'] ?? '').toString(),
       apparatusModel: (map['apparatus_model'] ?? '').toString(),
       apparatusSerial: (map['apparatus_serial'] ?? '').toString(),
@@ -157,6 +200,12 @@ class Client {
     String? holder,
     String? cif,
     String? representative,
+    String? county,
+    String? streetNumber,
+    String? block,
+    String? apartment,
+    String? idSeries,
+    String? idNumber,
     String? apparatusManufacturer,
     String? apparatusModel,
     String? apparatusSerial,
@@ -183,6 +232,12 @@ class Client {
       holder: holder ?? this.holder,
       cif: cif ?? this.cif,
       representative: representative ?? this.representative,
+      county: county ?? this.county,
+      streetNumber: streetNumber ?? this.streetNumber,
+      block: block ?? this.block,
+      apartment: apartment ?? this.apartment,
+      idSeries: idSeries ?? this.idSeries,
+      idNumber: idNumber ?? this.idNumber,
       apparatusManufacturer: apparatusManufacturer ?? this.apparatusManufacturer,
       apparatusModel: apparatusModel ?? this.apparatusModel,
       apparatusSerial: apparatusSerial ?? this.apparatusSerial,

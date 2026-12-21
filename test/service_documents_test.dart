@@ -44,7 +44,8 @@ void main() {
       expect(v['data'], '05.03.2026');
       expect(v['beneficiar_nume'], 'Ion Popescu');
       expect(v['beneficiar_localitate'], 'Baia Mare');
-      expect(v['strada'], 'Str. Test 1');
+      expect(v['strada'], 'Str. Test');
+      expect(v['nr'], '1', reason: 'split from the one-line address');
       expect(v['cif'], 'RO123');
       expect(v['reprezentant'], 'Vasile Rep');
       expect(v['buletin_seria'], '');
@@ -57,7 +58,7 @@ void main() {
       expect(ServiceDocuments.contractValues(_form(), _client(holder: 'ZZ SRL'), {})['beneficiar_nume'], 'ZZ SRL');
     });
 
-    test('saved values win over client data, even when emptied on purpose', () {
+    test('client data wins; an old contract only fills what the client lacks', () {
       final v = ServiceDocuments.contractValues(_form(), _client(), {
         'beneficiar_nume': 'Alt Nume',
         'cif': '',
@@ -65,8 +66,8 @@ void main() {
         'report_no': '12',
         'data': '01.02.2027',
       });
-      expect(v['beneficiar_nume'], 'Alt Nume');
-      expect(v['cif'], '', reason: 'user cleared it');
+      expect(v['beneficiar_nume'], 'Ion Popescu');
+      expect(v['cif'], 'RO123');
       expect(v['buletin_seria'], 'MM');
       expect(v['contract_nr'], '12');
       expect(v['data'], '01.02.2027');
@@ -114,10 +115,10 @@ void declarationTests() {
       expect(v['personal_rsl'], 'Călăuz Adrian');
     });
 
-    test('an edited apparatus wins, even when emptied', () {
+    test('the client apparatus wins over what an old contract had typed', () {
       final c = _client().copyWith(apparatusManufacturer: 'Vaillant');
-      expect(ServiceDocuments.declaratieValues(_form(), c, {'aparat_reparat': 'Bosch X'})['aparat'], 'Bosch X');
-      expect(ServiceDocuments.declaratieValues(_form(), c, {'aparat_reparat': ''})['aparat'], '');
+      expect(ServiceDocuments.declaratieValues(_form(), c, {'aparat_reparat': 'Bosch X'})['aparat'], 'Vaillant');
+      expect(ServiceDocuments.declaratieValues(_form(), _client(), {'aparat_reparat': 'Bosch X'})['aparat'], 'Bosch X');
     });
 
     test('no apparatus data gives an empty line, not an error', () {

@@ -30,43 +30,20 @@ class ServiceContractFormScreen extends StatefulWidget {
 
 class _ServiceContractFormScreenState extends State<ServiceContractFormScreen> {
   static const _textKeys = [
-    'beneficiar_nume',
-    'beneficiar_localitate',
-    'strada',
-    'nr',
-    'bloc',
-    'apartament',
-    'judet',
-    'buletin_seria',
-    'buletin_numar',
-    'cif',
-    'reprezentant',
     'servicii',
     'garantie_luni',
-    'aparat_reparat',
   ];
 
   static const _labels = {
     'report_no': 'Nr. contract',
-    'beneficiar_nume': 'Beneficiar',
-    'beneficiar_localitate': 'Localitate',
-    'strada': 'Strada',
-    'nr': 'Nr.',
-    'bloc': 'Bloc',
-    'apartament': 'Apartament',
-    'judet': 'Județ',
-    'buletin_seria': 'Buletin - seria',
-    'buletin_numar': 'Buletin - număr',
-    'cif': 'CIF',
-    'reprezentant': 'Reprezentant',
     'servicii': 'Servicii prestate',
     'garantie_luni': 'Garanție (luni)',
-    'aparat_reparat': 'Aparat reparat (tip / model / serie)',
   };
 
   final Map<String, TextEditingController> _c = {};
   final Map<String, bool> _flags = {for (final n in Anexa1.flagNames) Anexa1.key(n): false};
   Uint8List? _signature;
+  String _apparatus = '';
   bool _loading = true;
   bool _saving = false;
 
@@ -97,13 +74,10 @@ class _ServiceContractFormScreenState extends State<ServiceContractFormScreen> {
   Future<void> _load() async {
     final saved = await DatabaseService.instance.getFormData(int.parse(widget.form.id!));
     final values = ServiceDocuments.contractValues(widget.form, widget.client, saved);
+    _apparatus = ServiceDocuments.apparatusRepaired(widget.client, saved);
     for (final entry in _c.entries) {
       if (entry.key.startsWith('a1_')) {
         entry.value.text = saved[entry.key]?.toString() ?? '';
-        continue;
-      }
-      if (entry.key == 'aparat_reparat') {
-        entry.value.text = ServiceDocuments.pick(saved, 'aparat_reparat', ServiceDocuments.apparatusDefault(widget.client));
         continue;
       }
       final key = entry.key == 'report_no' ? 'contract_nr' : entry.key;
@@ -174,20 +148,8 @@ class _ServiceContractFormScreenState extends State<ServiceContractFormScreen> {
   static const _icons = {
     'report_no': Icons.tag,
     'data': Icons.calendar_today,
-    'beneficiar_nume': Icons.person,
-    'beneficiar_localitate': Icons.location_city,
-    'judet': Icons.map,
-    'strada': Icons.signpost,
-    'nr': Icons.numbers,
-    'bloc': Icons.apartment,
-    'apartament': Icons.door_front_door,
-    'buletin_seria': Icons.badge,
-    'buletin_numar': Icons.badge_outlined,
-    'cif': Icons.business,
-    'reprezentant': Icons.supervisor_account,
     'servicii': Icons.handyman,
     'garantie_luni': Icons.verified_user,
-    'aparat_reparat': Icons.precision_manufacturing,
   };
 
   Widget _field(String key, {int maxLines = 1, TextInputType? type}) => ModernTextField(
@@ -228,26 +190,22 @@ class _ServiceContractFormScreenState extends State<ServiceContractFormScreen> {
       ),
       _gap(),
       ModernCard(
-        title: 'Beneficiar',
-        icon: Icons.person,
-        iconColor: Colors.blue,
-        child: Column(children: [
-          ModernRow(children: [_field('beneficiar_nume')]),
-          ModernRow(children: [_field('beneficiar_localitate'), _field('judet')]),
-          ModernRow(children: [_field('strada'), _field('nr')]),
-          ModernRow(children: [_field('bloc'), _field('apartament')]),
-          ModernRow(children: [_field('buletin_seria'), _field('buletin_numar')]),
-          ModernRow(children: [_field('cif'), _field('reprezentant')]),
-        ]),
-      ),
-      _gap(),
-      ModernCard(
         title: 'Servicii și garanție',
         icon: Icons.handyman,
         iconColor: Colors.orange,
         child: Column(children: [
           ModernRow(children: [_field('servicii', maxLines: 3)]),
-          ModernRow(children: [_field('garantie_luni', type: TextInputType.number), _field('aparat_reparat')]),
+          ModernRow(children: [_field('garantie_luni', type: TextInputType.number)]),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Text(
+              _apparatus.isEmpty
+                  ? 'Aparat reparat: completează datele aparatului în fișa clientului.'
+                  : 'Aparat reparat: $_apparatus',
+              key: const Key('repaired_apparatus'),
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+            ),
+          ),
         ]),
       ),
       _gap(),

@@ -659,7 +659,7 @@ class _RaportIscirFormScreenState extends State<RaportIscirFormScreen> with Tick
     // Map client data to the expected field names for PDF generation
     completeData['client_name'] = widget.client.name;
     completeData['client_address'] = widget.client.address;
-    completeData['client_street'] = widget.client.street;
+    completeData['client_street'] = widget.client.fullStreet;
     completeData['client_phone'] = widget.client.phone;
     completeData['client_installation_location'] = widget.client.installationLocation;
     completeData['client_holder'] = widget.client.holder;
@@ -667,7 +667,7 @@ class _RaportIscirFormScreenState extends State<RaportIscirFormScreen> with Tick
     completeData['nume_client'] = widget.client.firstName;
     completeData['prenume_client'] = widget.client.lastName;
     completeData['localitate_client'] = widget.client.address;
-    completeData['adresa_client'] = widget.client.street;
+    completeData['adresa_client'] = widget.client.fullStreet;
     completeData['telefon_client'] = widget.client.phone;
     completeData['email_client'] = widget.client.email;
     completeData['loc_aparat_client'] = widget.client.installationLocation;
